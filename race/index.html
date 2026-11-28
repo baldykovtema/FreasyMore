@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Гонки на диване</title>
+<meta name="description" content="Гонки на диване — открой на телевизоре, рули с телефона. До 4 игроков на одном экране.">
+<link rel="icon" href="icon.png">
+<style>
+  html,body { margin:0; height:100%; background:#14321d; overflow:hidden; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #lobby { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,20,.62); backdrop-filter:blur(3px); }
+  #lobby.hide, #results.hide { display:none; }
+  .panel { display:flex; gap:5vw; align-items:center; background:rgba(15,17,28,.88); border:2px solid rgba(255,255,255,.12); border-radius:3vw; padding:3.5vw 4.5vw; box-shadow:0 2vw 6vw rgba(0,0,0,.5); max-width:92vw; }
+  h1 { margin:0 0 .6vw; font-size:4.4vw; line-height:1.05; background:linear-gradient(90deg,#fde047,#fb923c,#f43f5e); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-size:1.55vw; color:#cbd5e1; margin:0 0 2vw; }
+  .qrbox { background:#fff; padding:1.1vw; border-radius:1.4vw; width:15vw; height:15vw; }
+  .qrbox img, .qrbox canvas { width:100% !important; height:100% !important; position:static; }
+  .code { text-align:center; font-size:1.3vw; color:#cbd5e1; margin-top:1vw; }
+  .code b { display:block; font-size:3.4vw; letter-spacing:.5vw; color:#fde047; }
+  .slots { display:grid; grid-template-columns:1fr 1fr; gap:1vw; margin-bottom:2vw; }
+  .slot { display:flex; align-items:center; gap:.9vw; font-size:1.6vw; padding:1vw 1.2vw; border-radius:1vw; background:rgba(255,255,255,.06); border:2px dashed rgba(255,255,255,.15); min-width:15vw; }
+  .slot.on { border-style:solid; background:rgba(255,255,255,.1); }
+  .dot { width:1.6vw; height:1.6vw; border-radius:50%; flex:none; }
+  .hint { font-size:1.4vw; color:#e2e8f0; }
+  .hint kbd { background:#fde047; color:#111; border-radius:.5vw; padding:.1vw .7vw; font-weight:800; font-family:inherit; }
+  .track { font-size:1.45vw; color:#cbd5e1; margin-bottom:1.2vw; }
+  .track b { color:#fff; }
+  #results { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(8,10,20,.7); }
+  .res { background:rgba(15,17,28,.92); border-radius:3vw; padding:3vw 5vw; min-width:40vw; text-align:center; border:2px solid rgba(255,255,255,.12); }
+  .res h2 { font-size:4vw; margin:0 0 2vw; }
+  .row { display:flex; align-items:center; gap:1.4vw; font-size:2.2vw; padding:.7vw 0; text-align:left; }
+  .row .pl { width:4vw; font-weight:800; }
+  .row .tm { margin-left:auto; color:#cbd5e1; font-variant-numeric:tabular-nums; }
+  .res .hint { margin-top:2vw; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="lobby">
+  <div class="panel">
+    <div>
+      <div class="qrbox" id="qr"></div>
+      <div class="code">Код комнаты<b id="code">····</b></div>
+    </div>
+    <div>
+      <h1>Гонки на диване</h1>
+      <p class="sub">Наведи камеру телефона на QR-код — телефон станет рулём.<br>Или открой <b id="playurl"></b> и введи код.</p>
+      <div class="slots" id="slots"></div>
+      <div class="track">Трасса: <b id="trackname"></b> · ◀ ▶ сменить</div>
+      <div class="hint" id="starthint">Ждём игроков…</div>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="hide"><div class="res"><h2>🏁 Финиш!</h2><div id="reslist"></div><div class="hint" id="reshint"></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="net.js"></script>
+<script>
+'use strict';
+const W = 1600, H = 900, LAPS = 3, ROAD = 104, MAX_HUMANS = 4, CAR_R = 17;
+const COLORS = ['#ef4444', '#3b82f6', '#facc15', '#22c55e'];
+const BOT_COLORS = ['#a855f7', '#f97316', '#ec4899', '#14b8a6'];
+const BOT_NAMES = ['Бот Шустрик', 'Бот Гайка', 'Бот Турбо', 'Бот Колесо'];
+
+// ---------- трассы ----------
+function catmull(pts) {
+  const out = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+    for (let k = 0; k < 40; k++) {
+      const t = k / 40, t2 = t * t, t3 = t2 * t;
+      out.push([
+        .5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        .5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+      ]);
+    }
+  }
+  return out;
+}
+function resample(raw, step) {
+  const out = [raw[0]]; let carry = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const a = raw[i], b = raw[(i + 1) % raw.length];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let pos = step - carry;
+    while (pos <= d) { const t = pos / d; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); pos += step; }
+    carry = d - (pos - step);
+  }
+  if (Math.hypot(out[out.length - 1][0] - out[0][0], out[out.length - 1][1] - out[0][1]) < step * .5) out.pop();
+  return out;
+}
+function figure8() {
+  const p = [];
+  for (let i = 0; i < 600; i++) { const t = i / 600 * Math.PI * 2; p.push([800 + 610 * Math.sin(t), 450 + 300 * Math.sin(2 * t)]); }
+  return p;
+}
+const TRACKS = [
+  { name: 'Кольцо', raw: catmull([[230,450],[290,190],[600,120],[880,230],[1130,120],[1400,200],[1440,480],[1320,730],[1010,780],[800,630],[570,775],[300,720]]), boosts: [.18, .62], bg: '#2f7d3a' },
+  { name: 'Восьмёрка', raw: figure8(), boosts: [.12, .62], bg: '#3c7f2c' },
+  { name: 'Змейка', raw: catmull([[170,300],[400,130],[700,210],[960,115],[1260,160],[1450,330],[1350,520],[1450,750],[1150,790],[900,640],[650,790],[380,770],[220,580]]), boosts: [.06, .45, .8], bg: '#5c8a2e' }
+];
+for (const t of TRACKS) {
+  t.p = resample(t.raw, 8); t.n = t.p.length;
+  t.ang = t.p.map((a, i) => { const b = t.p[(i + 1) % t.n]; return Math.atan2(b[1] - a[1], b[0] - a[0]); });
+  t.boostIdx = t.boosts.map(f => Math.floor(f * t.n));
+}
+let trackNo = 0;
+let T = TRACKS[0];
+
+// ---------- комната ----------
+const ABC = 'ABCDEFGHKMNPRSTUVWXYZ';
+let code = null;
+try { code = sessionStorage.getItem('divanCode'); } catch (e) {}
+if (!code) { code = ''; for (let i = 0; i < 4; i++) code += ABC[Math.floor(Math.random() * ABC.length)]; try { sessionStorage.setItem('divanCode', code); } catch (e) {} }
+const playUrl = new URL('play.html', location.href);
+const joinUrl = playUrl.href + '?r=' + code;
+document.getElementById('code').textContent = code;
+document.getElementById('playurl').textContent = (playUrl.host + playUrl.pathname).replace(/\.html$/, '');
+try { new QRCode(document.getElementById('qr'), { text: joinUrl, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { document.getElementById('qr').textContent = 'QR не загрузился'; }
+
+const humans = new Map(); // id -> {id,name,slot,s,g,b,seen}
+let net = null;
+try { net = raceChannel(code, onMsg, s => { netOk = s === 'SUBSCRIBED'; renderLobby(); }); } catch (e) { console.error(e); }
+let netOk = false;
+
+function onMsg(m) {
+  if (!m || !m.id) return;
+  const now = performance.now();
+  let h = humans.get(m.id);
+  if (m.t === 'hi') {
+    if (!h) {
+      const used = new Set([...humans.values()].map(x => x.slot));
+      let slot = -1; for (let i = 0; i < MAX_HUMANS; i++) if (!used.has(i)) { slot = i; break; }
+      if (slot < 0) { net.send({ t: 'full', to: m.id }); return; }
+      h = { id: m.id, slot, s: 0, g: 0, b: 0 }; humans.set(m.id, h);
+      const hid = m.id;
+      h.ch = raceChannel(code + '-p-' + hid, x => onMsg(Object.assign({}, x, { id: hid })));
+      beep(660, .08);
+    }
+    h.name = String(m.n || 'Игрок').slice(0, 14); h.seen = now;
+    renderLobby(); sendState();
+  } else if (!h) {
+    if (m.t === 'in') net.send({ t: 'who', to: m.id }); // телевизор перезагрузили — попросим представиться
+  } else if (m.t === 'in') {
+    h.s = Math.max(-1, Math.min(1, +m.s || 0)); h.g = m.g ? 1 : 0; h.b = m.b ? 1 : 0; h.seen = now;
+  } else if (m.t === 'go') {
+    h.seen = now; if (phase === 'lobby') startRace(); else if (phase === 'results') toLobby();
+  } else if (m.t === 'bye') {
+    dropHuman(m.id); renderLobby(); sendState();
+  }
+}
+
+// ---------- машины ----------
+let cars = [], phase = 'lobby', phaseT = 0, raceT = 0, firstFinish = 0;
+function makeCars() {
+  cars = [];
+  const list = [...humans.values()].sort((a, b) => a.slot - b.slot);
+  for (const h of list) cars.push({ human: h, id: h.id, name: h.name, color: COLORS[h.slot] });
+  let bi = 0;
+  while (cars.length < 4) { cars.push({ bot: true, id: 'bot' + bi, name: BOT_NAMES[bi], color: BOT_COLORS[bi], skill: .86 + Math.random() * .08, lane: (Math.random() - .5) * 40 }); bi++; }
+  cars.forEach((c, i) => {
+    const back = 5 + Math.floor(i / 2) * 6, idx = (T.n - back) % T.n, a = T.ang[idx], side = (i % 2 ? 1 : -1) * 24;
+    c.x = T.p[idx][0] - Math.sin(a) * side; c.y = T.p[idx][1] + Math.cos(a) * side;
+    c.a = a; c.v = 0; c.idx = idx; c.prog = -back; c.lap = 0; c.fin = 0; c.boost = 0; c.off = false; c.bumpT = 0; c.place = i + 1;
+  });
+}
+function nearest(c) {
+  let best = c.idx, bd = 1e9;
+  for (let k = -30; k <= 30; k++) {
+    const i = (c.idx + k + T.n) % T.n, p = T.p[i], d = (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  let dIdx = best - c.idx; if (dIdx > T.n / 2) dIdx -= T.n; if (dIdx < -T.n / 2) dIdx += T.n;
+  c.prog += dIdx; c.idx = best; c.dist = Math.sqrt(bd);
+}
+function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }
+
+function stepCar(c, dt) {
+  let steer = 0, gas = 0, brake = 0;
+  if (c.fin) { gas = 0; brake = .3; steer = 0; }
+  else if (phase !== 'race') { /* стоим на старте */ }
+  else if (c.bot) {
+    const ti = (c.idx + 16) % T.n, a = T.ang[ti], tp = T.p[ti];
+    const tx = tp[0] - Math.sin(a) * c.lane, ty = tp[1] + Math.cos(a) * c.lane;
+    steer = Math.max(-1, Math.min(1, angDiff(c.a, Math.atan2(ty - c.y, tx - c.x)) * 2.4)); gas = 1;
+  } else { steer = c.human.s; gas = c.human.g; brake = c.human.b; }
+
+  const maxV = (c.off ? 150 : 340) * (c.bot ? c.skill : 1) * (c.boost > 0 ? 1.45 : 1);
+  if (gas) c.v += 300 * dt;
+  if (brake) c.v -= (c.v > 0 ? 520 : 160) * dt;
+  if (!gas && !brake) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 120 * dt);
+  if (c.v > maxV) c.v = Math.max(maxV, c.v - 420 * dt);
+  if (c.v < -110) c.v = -110;
+  const grip = Math.min(1, Math.abs(c.v) / 110);
+  c.a += steer * 2.7 * grip * Math.sign(c.v || 1) * dt;
+  c.x += Math.cos(c.a) * c.v * dt; c.y += Math.sin(c.a) * c.v * dt;
+  c.x = Math.max(CAR_R, Math.min(W - CAR_R, c.x)); c.y = Math.max(CAR_R, Math.min(H - CAR_R, c.y));
+  nearest(c);
+  c.off = c.dist > ROAD / 2 + 4;
+  if (c.boost > 0) c.boost -= dt;
+  for (const bi of T.boostIdx) { let d = Math.abs(c.idx - bi); if (d > T.n / 2) d = T.n - d; if (d < 3 && c.dist < 40 && c.boost <= 0) { c.boost = 1.3; if (c.human) buzz(c, 'boost'); else if (c.bot) {} beep(990, .06, .04); } }
+  if (c.off && c.human && Math.abs(c.v) > 90) buzz(c, 'off');
+  if (c.bumpT > 0) c.bumpT -= dt;
+  if (!c.fin && phase === 'race') {
+    const lap = Math.floor(c.prog / T.n);
+    if (lap > c.lap) { c.lap = lap; if (c.lap >= LAPS) { c.fin = raceT; if (!firstFinish) firstFinish = raceT; if (c.human) beep(880, .25); } else if (c.human) beep(740, .1); }
+  }
+}
+const buzzT = {};
+function buzz(c, kind) {
+  const now = performance.now(); if ((buzzT[c.id] || 0) > now) return;
+  buzzT[c.id] = now + (kind === 'off' ? 600 : 300);
+  if (net) net.send({ t: 'bz', to: c.id, k: kind });
+}
+function collide() {
+  for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
+    const a = cars[i], b = cars[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d > 0 && d < CAR_R * 2) {
+      const push = (CAR_R * 2 - d) / 2, nx = dx / d, ny = dy / d;
+      a.x -= nx * push; a.y -= ny * push; b.x += nx * push; b.y += ny * push;
+      if (a.bumpT <= 0 || b.bumpT <= 0) { a.v *= .82; b.v *= .82; a.bumpT = b.bumpT = .25; if (a.human) buzz(a, 'bump'); if (b.human) buzz(b, 'bump'); }
+    }
+  }
+}
+function rank() {
+  const order = [...cars].sort((a, b) => (a.fin && b.fin) ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.prog - a.prog);
+  order.forEach((c, i) => c.place = i + 1);
+  return order;
+}
+
+// ---------- фазы ----------
+function startRace() {
+  if (humans.size === 0) return;
+  makeCars(); phase = 'count'; phaseT = 3.999; raceT = 0; firstFinish = 0;
+  document.getElementById('lobby').classList.add('hide');
+  document.getElementById('results').classList.add('hide');
+  unlockAudio(); sendState();
+}
+function toLobby() {
+  phase = 'lobby'; trackNo = (trackNo + 1) % TRACKS.length; setTrack(trackNo);
+  document.getElementById('results').classList.add('hide');
+  document.getElementById('lobby').classList.remove('hide');
+  cars = []; renderLobby(); sendState();
+}
+function showResults() {
+  phase = 'results'; phaseT = 15;
+  const order = rank();
+  document.getElementById('reslist').innerHTML = order.map(c =>
+    `<div class="row"><span class="pl">${['🥇','🥈','🥉','4'][c.place - 1]}</span><span class="dot" style="background:${c.color}"></span><span>${esc(c.name)}</span><span class="tm">${c.fin ? fmt(c.fin) : 'круг ' + Math.min(LAPS, c.lap + 1) + '/' + LAPS}</span></div>`).join('');
+  document.getElementById('results').classList.remove('hide');
+  beep(523, .15); setTimeout(() => beep(659, .15), 160); setTimeout(() => beep(784, .3), 320);
+  sendState();
+}
+function dropHuman(id) { const h = humans.get(id); if (!h) return; try { h.ch.close(); } catch (e) {} humans.delete(id); }
+function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function renderLobby() {
+  const el = document.getElementById('slots'); let html = '';
+  const bySlot = {}; for (const h of humans.values()) bySlot[h.slot] = h;
+  for (let i = 0; i < MAX_HUMANS; i++) {
+    const h = bySlot[i];
+    html += `<div class="slot ${h ? 'on' : ''}"><span class="dot" style="background:${h ? COLORS[i] : 'rgba(255,255,255,.18)'}"></span>${h ? esc(h.name) : 'Свободно'}</div>`;
+  }
+  el.innerHTML = html;
+  document.getElementById('trackname').textContent = T.name;
+  document.getElementById('starthint').innerHTML = !netOk ? 'Подключаемся к интернету…'
+    : humans.size ? 'Нажми <kbd>OK</kbd> на пульте или «Старт» на телефоне' + (humans.size < 4 ? ' · свободные места займут боты' : '')
+    : 'Ждём игроков…';
+}
+function setTrack(i) { trackNo = (i + TRACKS.length) % TRACKS.length; T = TRACKS[trackNo]; buildBg(); renderLobby(); }
+
+function sendState() {
+  if (!net) return;
+  const order = phase === 'lobby' ? [] : rank();
+  net.send({ t: 'st', ph: phase, tr: T.name, cd: phase === 'count' ? Math.ceil(phaseT - 1) : 0,
+    pl: [...humans.values()].map(h => { const c = cars.find(x => x.id === h.id); return { id: h.id, c: COLORS[h.slot], pos: c ? c.place : 0, lap: c ? Math.min(LAPS, c.lap + 1) : 0, fin: c && c.fin ? fmt(c.fin) : '' }; }),
+    n: order.length, laps: LAPS });
+}
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'Enter' || k === ' ' || k === 'Select') { if (phase === 'lobby') startRace(); else if (phase === 'results') toLobby(); e.preventDefault(); }
+  else if (phase === 'lobby' && (k === 'ArrowLeft' || k === 'ArrowRight')) { setTrack(trackNo + (k === 'ArrowLeft' ? -1 : 1)); sendState(); e.preventDefault(); }
+  else if ((k === 'Escape' || k === 'Backspace' || k === 'GoBack') && phase !== 'lobby') { toLobby(); e.preventDefault(); }
+});
+
+// ---------- звук ----------
+let ac = null;
+function unlockAudio() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
+function beep(f, d, vol = .12) {
+  if (!ac) return;
+  try { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d + .02); } catch (e) {}
+}
+
+// ---------- рисование ----------
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let scale = 1, ox = 0, oy = 0, dpr = 1, bg = null;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  scale = Math.min(cv.width / W, cv.height / H); ox = (cv.width - W * scale) / 2; oy = (cv.height - H * scale) / 2;
+  buildBg();
+}
+function rnd(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function buildBg() {
+  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height;
+  const g = bg.getContext('2d');
+  g.fillStyle = T.bg; g.fillRect(0, 0, bg.width, bg.height);
+  g.setTransform(scale, 0, 0, scale, ox, oy);
+  const r = rnd(trackNo * 99 + 7);
+  for (let i = 0; i < 900; i++) { g.fillStyle = r() > .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; g.fillRect(r() * W, r() * H, 6, 6); }
+  // деревья и кусты подальше от дороги
+  for (let i = 0; i < 260; i++) {
+    const x = r() * W, y = r() * H, s = 14 + r() * 16;
+    let md = 1e9; for (let k = 0; k < T.n; k += 2) { const p = T.p[k]; md = Math.min(md, (p[0] - x) ** 2 + (p[1] - y) ** 2); }
+    if (Math.sqrt(md) < ROAD / 2 + s + 26) continue;
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(x + 4, y + 5, s, 0, 7); g.fill();
+    g.fillStyle = r() > .3 ? '#1f6b2a' : '#2d8a3a'; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x - s * .3, y - s * .3, s * .45, 0, 7); g.fill();
+  }
+  const path = new Path2D(); T.p.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = ROAD + 26; g.save(); g.translate(3, 5); g.stroke(path); g.restore();
+  g.strokeStyle = '#fff'; g.lineWidth = ROAD + 16; g.stroke(path);
+  g.strokeStyle = '#dc2626'; g.setLineDash([22, 22]); g.stroke(path); g.setLineDash([]);
+  g.strokeStyle = '#3b3f4a'; g.lineWidth = ROAD; g.stroke(path);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.setLineDash([26, 30]); g.stroke(path); g.setLineDash([]);
+  // старт
+  const p0 = T.p[0], a0 = T.ang[0];
+  g.save(); g.translate(p0[0], p0[1]); g.rotate(a0);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(j * 8 - 8, -ROAD / 2 + i * ROAD / 8, 8, ROAD / 8); }
+  g.restore();
+  // ускорители
+  for (const bi of T.boostIdx) {
+    const p = T.p[bi], a = T.ang[bi];
+    g.save(); g.translate(p[0], p[1]); g.rotate(a);
+    g.fillStyle = 'rgba(250,204,21,.9)'; g.beginPath(); g.roundRect(-26, -22, 52, 44, 8); g.fill();
+    g.fillStyle = '#b45309';
+    for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(-14 + k * 16, -12); g.lineTo(0 + k * 16, 0); g.lineTo(-14 + k * 16, 12); g.lineTo(-8 + k * 16, 12); g.lineTo(6 + k * 16, 0); g.lineTo(-8 + k * 16, -12); g.fill(); }
+    g.restore();
+  }
+}
+function drawCar(c) {
+  ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
+  if (c.boost > 0) { ctx.fillStyle = 'rgba(251,146,60,.8)'; ctx.beginPath(); ctx.moveTo(-18, -6); ctx.lineTo(-34 - Math.random() * 10, 0); ctx.lineTo(-18, 6); ctx.fill(); }
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(-17, -9, 38, 22, 7); ctx.fill();
+  ctx.fillStyle = '#111'; for (const [x, y] of [[-11, -12], [9, -12], [-11, 8], [9, 8]]) { ctx.fillRect(x, y, 9, 4); }
+  ctx.fillStyle = c.color; ctx.beginPath(); ctx.roundRect(-19, -10, 38, 20, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-14, -3, 28, 6);
+  ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(2, -8, 8, 16, 3); ctx.fill();
+  ctx.fillStyle = '#fef9c3'; ctx.fillRect(16, -8, 3, 4); ctx.fillRect(16, 4, 3, 4);
+  ctx.restore();
+  ctx.font = '700 15px system-ui,sans-serif'; ctx.textAlign = 'center';
+  const label = (c.bot ? '' : c.place + '. ') + c.name;
+  const w = ctx.measureText(label).width + 12;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.beginPath(); ctx.roundRect(c.x - w / 2, c.y - 44, w, 21, 6); ctx.fill();
+  ctx.fillStyle = c.bot ? '#cbd5e1' : '#fff'; ctx.fillText(label, c.x, c.y - 28);
+}
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b1a10'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (bg) ctx.drawImage(bg, 0, 0);
+  ctx.setTransform(scale, 0, 0, scale, ox, oy);
+  for (const c of cars) drawCar(c);
+  if (phase === 'count' || phase === 'race' || phase === 'finish') {
+    const order = rank();
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(14, 14, 300, 30 + order.length * 34, 14); ctx.fill();
+    ctx.font = '700 22px system-ui,sans-serif'; ctx.textAlign = 'left';
+    order.forEach((c, i) => {
+      const y = 50 + i * 34;
+      ctx.fillStyle = c.color; ctx.beginPath(); ctx.arc(40, y - 7, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = c.bot ? '#cbd5e1' : '#fff'; ctx.fillText((i + 1) + '. ' + c.name, 58, y);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fde047'; ctx.fillText(c.fin ? '🏁' : Math.max(1, Math.min(LAPS, c.lap + 1)) + '/' + LAPS, 300, y); ctx.textAlign = 'left';
+    });
+    ctx.textAlign = 'right'; ctx.font = '700 26px system-ui,sans-serif'; ctx.fillStyle = '#fff';
+    ctx.fillText(fmt(raceT), W - 24, 44);
+  }
+  if (phase === 'count') {
+    const n = Math.ceil(phaseT - 1);
+    ctx.textAlign = 'center'; ctx.font = '900 240px system-ui,sans-serif';
+    ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(0,0,0,.6)';
+    const txt = n > 0 ? String(n) : 'ВПЕРЁД!';
+    if (n <= 0) ctx.font = '900 170px system-ui,sans-serif';
+    ctx.strokeText(txt, W / 2, H / 2 + 80); ctx.fillStyle = n > 0 ? '#fde047' : '#4ade80'; ctx.fillText(txt, W / 2, H / 2 + 80);
+  }
+  if (phase === 'race' && firstFinish) {
+    const left = Math.max(0, Math.ceil(firstFinish + 20 - raceT));
+    ctx.textAlign = 'center'; ctx.font = '800 34px system-ui,sans-serif'; ctx.fillStyle = '#fde047';
+    ctx.fillText('До конца заезда: ' + left, W / 2, 50);
+  }
+}
+
+// ---------- цикл ----------
+let last = performance.now(), acc = 0, stT = 0, lastCd = 9;
+function loop(now) {
+  let dt = Math.min(.1, (now - last) / 1000); last = now; acc += dt;
+  while (acc >= 1 / 60) { tick(1 / 60); acc -= 1 / 60; }
+  stT += dt; if (stT > (phase === 'race' ? .6 : 1)) { stT = 0; sendState(); cleanup(); }
+  draw(); requestAnimationFrame(loop);
+}
+function tick(dt) {
+  if (phase === 'count') {
+    phaseT -= dt; const n = Math.ceil(phaseT - 1);
+    if (n !== lastCd) { lastCd = n; beep(n > 0 ? 440 : 880, n > 0 ? .15 : .35); sendState(); }
+    if (phaseT <= 1) { phase = 'race'; lastCd = 9; }
+  }
+  if (phase === 'race' || phase === 'count') {
+    if (phase === 'race') raceT += dt;
+    for (const c of cars) stepCar(c, dt);
+    collide();
+    if (phase === 'race') {
+      const hs = cars.filter(c => c.human);
+      if (hs.length && hs.every(c => c.fin)) showResults();
+      else if (firstFinish && raceT > firstFinish + 20) showResults();
+      else if (!hs.length) toLobby();
+    }
+  } else if (phase === 'results') {
+    for (const c of cars) stepCar(c, dt);
+    phaseT -= dt; if (phaseT <= 0) toLobby();
+    document.getElementById('reshint').innerHTML = 'Нажми <kbd>OK</kbd> или «Ещё раз» на телефоне · новый заезд через ' + Math.ceil(phaseT);
+  }
+}
+function cleanup() {
+  const now = performance.now(); let changed = false;
+  for (const [id, h] of humans) if (now - h.seen > 12000) { dropHuman(id); changed = true; const c = cars.find(x => x.id === id); if (c) { c.human = null; c.bot = true; c.skill = .9; c.lane = 0; c.name += ' (бот)'; } }
+  if (changed && phase === 'lobby') renderLobby();
+}
+addEventListener('resize', resize);
+resize(); renderLobby(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

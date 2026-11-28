@@ -5,3 +5,7 @@ android/app/build/
 dist/
 .DS_Store
 .kotlin/
+race-tv/local.properties
+race-tv/.gradle/
+race-tv/build/
+race-tv/app/build/

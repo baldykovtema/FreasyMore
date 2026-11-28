@@ -3,87 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FreasyCast</title>
-<meta name="description" content="FreasyCast — бесплатное приложение для Google TV: показывай экран Android-телефона или iPhone (AirPlay) по Wi-Fi.">
+<title>FreasyMore</title>
+<meta name="description" content="FreasyMore — бесплатные приложения для телевизора от FreasyGames: FreasyCast и Гонки на диване.">
 <link rel="icon" href="icon.png">
 <style>
   :root { --bg:#0f1117; --card:#181b25; --line:#2a2e3d; --text:#f4f4f5; --soft:#a1a1aa; --accent:#8b5cf6; --accent2:#2563eb; }
-  * { box-sizing: border-box; }
+  * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   .wrap { max-width:960px; margin:0 auto; padding:0 16px; }
-  header { padding:56px 0 40px; background:radial-gradient(ellipse at top left,#2e1065 0,transparent 60%),radial-gradient(ellipse at top right,#172554 0,transparent 55%); }
-  .brand { display:flex; align-items:center; gap:14px; }
-  .brand img { width:64px; height:64px; border-radius:16px; }
-  h1 { font-size:clamp(34px,6vw,52px); margin:0; line-height:1.1; }
-  .lead { font-size:clamp(17px,2.6vw,21px); color:#d4d4f8; max-width:640px; margin:18px 0 26px; }
-  .btn { display:inline-block; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:700; padding:15px 26px; border-radius:14px; font-size:17px; }
-  .meta { color:var(--soft); font-size:14px; margin-top:12px; }
-  h2 { font-size:26px; margin:46px 0 16px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px; }
-  .card h3 { margin:0 0 10px; font-size:19px; }
+  header { padding:56px 0 34px; background:radial-gradient(ellipse at top left,#2e1065 0,transparent 60%),radial-gradient(ellipse at top right,#7c2d12 0,transparent 55%); }
+  h1 { font-size:clamp(38px,7vw,60px); margin:0; line-height:1.05; }
+  h1 span { background:linear-gradient(90deg,#a78bfa,#fb923c); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { font-size:clamp(17px,2.6vw,21px); color:#d4d4f8; max-width:640px; margin:16px 0 0; }
+  .apps { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; margin:34px 0 10px; }
+  .app { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:24px; display:flex; flex-direction:column; }
+  .app .top { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+  .app img { width:64px; height:64px; border-radius:16px; }
+  .app h2 { margin:0; font-size:24px; line-height:1.2; }
+  .tag { color:var(--soft); font-size:14px; }
+  .app p { margin:0 0 16px; color:#d4d4d8; }
+  .btns { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; }
+  .btn { display:inline-block; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:13px; }
+  .btn.race { background:linear-gradient(135deg,#f59e0b,#e11d48); }
+  .btn.sec { background:#262a38; }
+  h3 { font-size:22px; margin:40px 0 12px; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; }
+  .card b.h { display:block; font-size:18px; margin-bottom:6px; }
   ol { margin:0; padding-left:22px; } li { margin:6px 0; }
   code { background:#0b0d13; border:1px solid var(--line); padding:2px 7px; border-radius:7px; font-size:14px; word-break:break-all; }
-  .muted { color:var(--soft); font-size:14px; }
-  details { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 18px; margin-bottom:10px; }
-  summary { cursor:pointer; font-weight:600; }
   footer { margin:56px 0 30px; color:var(--soft); font-size:14px; }
+  a { color:#c4b5fd; }
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <div class="brand"><img src="icon.png" alt=""><h1>FreasyCast</h1></div>
-    <p class="lead">Показывай экран телефона на Google TV — с Android через приложение, а с iPhone и iPad через встроенный AirPlay. Видео, игры и фото со звуком, по Wi-Fi, без проводов и аккаунтов.</p>
-    <a class="btn" href="FreasyCast.apk" download>Скачать APK ↓</a>
-    <div class="meta">Версия 2.0 · новое: AirPlay для iPhone и iPad · одно приложение для телефона и телевизора · Android 8+ · около 1 МБ</div>
+    <h1><span>FreasyMore</span></h1>
+    <p class="lead">Бесплатные приложения для телевизора от FreasyGames. Без аккаунтов и рекламы — скачал и пользуешься.</p>
   </div>
 </header>
 <main class="wrap">
-  <h2>Как начать</h2>
-  <div class="grid">
-    <div class="card">
-      <h3>1. На Google TV</h3>
-      <ol>
-        <li>Установи из Google Play приложение <b>Downloader</b>.</li>
-        <li>В Downloader введи адрес:<br><code>baldykovtema.github.io/FreasyCast/FreasyCast.apk</code></li>
-        <li>Разреши Downloader устанавливать приложения (телевизор сам попросит) и установи FreasyCast.</li>
-        <li>Открой FreasyCast — на экране появится «Телевизор готов».</li>
-      </ol>
+  <div class="apps">
+    <div class="app">
+      <div class="top"><img src="race/icon.png" alt=""><div><h2>Гонки на диване</h2><div class="tag">Игра · до 4 игроков · новое</div></div></div>
+      <p>Трасса на телевизоре, а руль — твой телефон: наклоняй его, чтобы поворачивать. Три трассы, ускорители и боты, если играешь один.</p>
+      <div class="btns"><a class="btn race" href="FreasyRace.apk" download>APK для Google TV ↓</a><a class="btn sec" href="race/">Играть в браузере</a></div>
     </div>
-    <div class="card">
-      <h3>2. На телефоне Android</h3>
-      <ol>
-        <li>Нажми «Скачать APK» на этой странице и установи файл.</li>
-        <li>Подключись к той же Wi-Fi сети, что и телевизор.</li>
-        <li>Открой FreasyCast и нажми на название телевизора.</li>
-        <li>Разреши запись экрана — и экран телефона появится на ТВ.</li>
-      </ol>
-    </div>
-    <div class="card">
-      <h3>3. С iPhone или iPad (AirPlay)</h3>
-      <ol>
-        <li>На iPhone ничего ставить не нужно — только FreasyCast на телевизоре.</li>
-        <li>Подключи iPhone к той же Wi-Fi сети, что и телевизор.</li>
-        <li>Открой Пункт управления → «Повтор экрана».</li>
-        <li>Выбери название телевизора — экран iPhone появится на ТВ вместе со звуком.</li>
-      </ol>
-    </div>
-    <div class="card">
-      <h3>Если телевизор не нашёлся</h3>
-      <p class="muted" style="margin:0">На экране телевизора написан адрес вроде <code>192.168.1.20</code>. Введи его в поле «Подключиться по адресу» на телефоне и нажми «Вперёд».</p>
+    <div class="app">
+      <div class="top"><img src="icon.png" alt=""><div><h2>FreasyCast</h2><div class="tag">Трансляция экрана · Android и iPhone</div></div></div>
+      <p>Показывай экран телефона на Google TV по Wi-Fi: с Android через приложение, с iPhone и iPad через AirPlay. Со звуком.</p>
+      <div class="btns"><a class="btn" href="FreasyCast.apk" download>Скачать APK ↓</a><a class="btn sec" href="cast/">Подробнее</a></div>
     </div>
   </div>
 
-  <h2>Вопросы</h2>
-  <details><summary>Есть ли звук?</summary><p class="muted">Да, на Android 10 и новее. Звук берётся из видео и игр. Некоторые приложения (например, с платными фильмами) запрещают запись своего звука и картинки — тогда их не видно и не слышно.</p></details>
-  <details><summary>iPhone не видит телевизор в «Повторе экрана»</summary><p class="muted">FreasyCast должен быть открыт на телевизоре. Проверь, что iPhone и телевизор в одной сети. Если не помогло — выключи и включи Wi-Fi на iPhone. Приложения с защищёнными фильмами (Netflix и подобные) через «Повтор экрана» показывают чёрный экран — так решила Apple.</p></details>
-  <details><summary>Как остановить трансляцию?</summary><p class="muted">Кнопкой «Остановить трансляцию» в приложении или в уведомлении на телефоне. На телевизоре можно просто нажать «Назад».</p></details>
-  <details><summary>Почему картинка тормозит?</summary><p class="muted">Скорость зависит от Wi-Fi. Лучше всего — роутер на 5 ГГц и телевизор недалеко от него.</p></details>
-  <details><summary>Телефон пишет «Не удалось подключиться»</summary><p class="muted">Проверь, что FreasyCast открыт на телевизоре, и что телефон и телевизор в одной сети (не гостевой Wi-Fi).</p></details>
-  <details><summary>Android говорит, что файл может быть опасен</summary><p class="muted">Так Android предупреждает о любом приложении не из Google Play. FreasyCast ничего не отправляет в интернет — изображение идёт только по твоей Wi-Fi сети прямо на телевизор.</p></details>
+  <h3>Как играть в «Гонки на диване»</h3>
+  <div class="steps">
+    <div class="card">
+      <b class="h">1. Телевизор</b>
+      <ol>
+        <li>На Google TV поставь из Google Play приложение <b>Downloader</b>.</li>
+        <li>Введи в нём адрес:<br><code>baldykovtema.github.io/FreasyMore/FreasyRace.apk</code></li>
+        <li>Установи и открой «Гонки на диване».</li>
+      </ol>
+      <p class="tag" style="margin:10px 0 0">Есть браузер на ТВ или ноутбук с HDMI? Просто открой <code>baldykovtema.github.io/FreasyMore/race</code></p>
+    </div>
+    <div class="card">
+      <b class="h">2. Телефоны</b>
+      <ol>
+        <li>Наведи камеру телефона на QR-код на экране телевизора.</li>
+        <li>Напиши имя и нажми «Поехали!». Ничего устанавливать не нужно.</li>
+        <li>Поверни телефон боком и держи как руль. Жми «ГАЗ».</li>
+      </ol>
+    </div>
+    <div class="card">
+      <b class="h">3. Старт</b>
+      <ol>
+        <li>Нажми OK на пульте или «Старт!» на любом телефоне.</li>
+        <li>3 круга — кто первый, тот победил. Жёлтые стрелки ускоряют.</li>
+        <li>Неудобно наклонять? Внизу есть кнопка «Кнопки» — рули стрелками.</li>
+      </ol>
+    </div>
+  </div>
 
-  <footer>✦ FreasyCast — сделано FreasyGames. AirPlay работает на основе открытой библиотеки <a href="https://github.com/serezhka/java-airplay-lib" style="color:inherit">java-airplay-lib</a> (MIT). AirPlay и iPhone — товарные знаки Apple Inc.; FreasyCast не связан с Apple.</footer>
+  <footer>✦ FreasyMore — сделано <a href="https://baldykovtema.github.io/FreasyGames/">FreasyGames</a>. Телевизору и телефонам нужен интернет.</footer>
 </main>
 </body>
 </html>
