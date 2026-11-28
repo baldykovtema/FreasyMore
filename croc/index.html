@@ -23,9 +23,16 @@
   .slot { display:flex; align-items:center; gap:.7vw; font-size:1.45vw; padding:.7vw 1vw; border-radius:.9vw; background:rgba(255,255,255,.1); min-width:12vw; white-space:nowrap; overflow:hidden; }
   .slot.empty { background:transparent; border:2px dashed rgba(255,255,255,.15); color:#94a3b8; }
   .dot { width:1.4vw; height:1.4vw; border-radius:50%; flex:none; }
-  .opts { display:flex; gap:1vw; margin-bottom:1.4vw; font-size:1.45vw; color:#cbd5e1; flex-wrap:wrap; }
-  .opts span { background:rgba(255,255,255,.07); padding:.5vw 1vw; border-radius:.8vw; }
-  .opts b { color:#fff; }
+  .opts { display:grid; grid-template-columns:repeat(3,1fr); gap:.8vw; margin-bottom:1vw; }
+  .opt { font:inherit; display:flex; align-items:center; gap:.4vw; background:rgba(255,255,255,.07); color:#cbd5e1; border:.2vw solid transparent; border-radius:1vw; padding:.4vw; cursor:pointer; user-select:none; }
+  .opt .lab { flex:1; text-align:center; font-size:1.15vw; line-height:1.2; }
+  .opt .lab b { display:block; color:#fff; font-size:1.6vw; }
+  .opt .ar { font-size:1.4vw; width:2.6vw; height:2.6vw; display:flex; align-items:center; justify-content:center; border-radius:.7vw; background:rgba(255,255,255,.08); color:#fff; }
+  .opt .ar:hover { background:rgba(190,242,100,.3); }
+  .opt.sel { border-color:#bef264; background:rgba(190,242,100,.14); }
+  .startbtn { font:inherit; width:100%; font-size:1.9vw; font-weight:900; color:#0b1f14; background:linear-gradient(135deg,#bef264,#4ade80); border:.25vw solid transparent; border-radius:1.1vw; padding:.8vw; margin-bottom:1vw; cursor:pointer; }
+  .startbtn.sel { border-color:#fff; box-shadow:0 0 0 .35vw rgba(190,242,100,.45); }
+  .startbtn.off { opacity:.45; }
   .hint { font-size:1.4vw; color:#e2e8f0; }
   kbd { background:#bef264; color:#111; border-radius:.5vw; padding:.1vw .7vw; font-weight:800; font-family:inherit; }
   /* игра */
@@ -70,7 +77,12 @@
       <h1>🐊 <span class="g">Крокодил</span></h1>
       <p class="sub">Наведи камеру телефона на QR-код или открой <b id="playurl"></b> и введи код.<br>Слово придёт на телефон — показывай его жестами, без слов!</p>
       <div class="slots" id="slots"></div>
-      <div class="opts"><span>◀ ▶ Слова: <b id="lvname"></b></span><span>▲ ▼ Время: <b id="tmname"></b></span><span>Кругов: <b id="rdname"></b></span></div>
+      <div class="opts" id="opts">
+        <div class="opt" data-k="0"><span class="ar" data-d="-1">◀</span><span class="lab">Слова<b id="lvname"></b></span><span class="ar" data-d="1">▶</span></div>
+        <div class="opt" data-k="1"><span class="ar" data-d="-1">◀</span><span class="lab">Время<b id="tmname"></b></span><span class="ar" data-d="1">▶</span></div>
+        <div class="opt" data-k="2"><span class="ar" data-d="-1">◀</span><span class="lab">Кругов<b id="rdname"></b></span><span class="ar" data-d="1">▶</span></div>
+      </div>
+      <button class="startbtn" id="startBtn">Начать игру</button>
       <div class="hint" id="starthint">Ждём игроков…</div>
     </div>
   </div>
@@ -89,13 +101,25 @@
 <script src="words.js"></script>
 <script>
 'use strict';
-const MAX = 12, ROUNDS = 2, MAX_SKIPS = 2;
+const MAX = 12, MAX_SKIPS = 2;
+const ROUND_OPTS = [1, 2, 3, 4, 5];
 const COLORS = ['#ef4444','#3b82f6','#facc15','#22c55e','#a855f7','#f97316','#ec4899','#14b8a6','#eab308','#6366f1','#84cc16','#f43f5e'];
 const LEVELS = [['easy', 'Лёгкие'], ['medium', 'Средние'], ['hard', 'Сложные'], ['mix', 'Вперемешку']];
 const TIMES = [45, 60, 90, 120];
 const $ = id => document.getElementById(id);
-let lv = 0, tmI = 1;
-try { lv = +(localStorage.getItem('crocLv') || 0) % LEVELS.length; tmI = +(localStorage.getItem('crocTm') ?? 1) % TIMES.length; } catch (e) {}
+let lv = 0, tmI = 1, rdI = 1, sel = 3; // sel: 0 слова, 1 время, 2 круги, 3 кнопка «Начать»
+try { lv = +(localStorage.getItem('crocLv') || 0) % LEVELS.length; tmI = +(localStorage.getItem('crocTm') ?? 1) % TIMES.length; rdI = +(localStorage.getItem('crocRd') ?? 1) % ROUND_OPTS.length; } catch (e) {}
+let ROUNDS = ROUND_OPTS[rdI];
+function changeSetting(k, d) {
+  if (phase !== 'lobby') return;
+  const m = (a, n) => (a + d + n) % n;
+  if (k === 0) lv = m(lv, LEVELS.length);
+  else if (k === 1) tmI = m(tmI, TIMES.length);
+  else if (k === 2) { rdI = m(rdI, ROUND_OPTS.length); ROUNDS = ROUND_OPTS[rdI]; }
+  else return;
+  try { localStorage.setItem('crocLv', lv); localStorage.setItem('crocTm', tmI); localStorage.setItem('crocRd', rdI); } catch (x) {}
+  beep(520 + k * 80, .05); renderLobby(); sendState();
+}
 
 // ---------- комната ----------
 const ABC = 'ABCDEFGHKMNPRSTUVWXYZ';
@@ -131,6 +155,7 @@ function onMsg(m) {
   if (!p) { net.send({ t: 'who', to: m.id }); return; }
   p.seen = now;
   if (m.t === 'ping') return;
+  if (m.t === 'set') { changeSetting(+m.k, m.d > 0 ? 1 : -1); return; }
   if (m.t === 'go') { if (phase === 'lobby') startGame(); else if (phase === 'results') toLobby(); }
   else if (m.t === 'bye') { if (phase === 'lobby') drop(m.id); else p.seen = 0; }
   else if (!turn || turn.id !== p.id) return;
@@ -230,8 +255,11 @@ function renderLobby() {
   $('lvname').textContent = LEVELS[lv][1];
   $('tmname').textContent = TIMES[tmI] + ' сек';
   $('rdname').textContent = ROUNDS;
+  document.querySelectorAll('#opts .opt').forEach(el => el.classList.toggle('sel', +el.dataset.k === sel));
+  $('startBtn').classList.toggle('sel', sel === 3);
+  $('startBtn').classList.toggle('off', players.size < 2);
   $('starthint').innerHTML = performance.now() < hintUntil ? hintMsg : !netOk ? 'Подключаемся к интернету…'
-    : players.size >= 2 ? 'Нажми <kbd>OK</kbd> на пульте или «Начать» на телефоне'
+    : players.size >= 2 ? 'Пульт: ▲ ▼ выбрать, ◀ ▶ изменить, <kbd>OK</kbd> — начать. Настройки можно менять и с телефона'
     : players.size === 1 ? 'Нужен ещё хотя бы один игрок' : 'Ждём игроков…';
 }
 function renderBoard() {
@@ -276,14 +304,13 @@ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<':
 addEventListener('keydown', e => {
   const k = e.key;
   if (k === 'Enter' || k === ' ' || k === 'Select') {
-    if (phase === 'lobby') startGame(); else if (phase === 'results') toLobby(); else if (phase === 'reveal') newTurn();
+    if (phase === 'lobby') { if (sel < 3) changeSetting(sel, 1); else startGame(); } else if (phase === 'results') toLobby(); else if (phase === 'reveal') newTurn();
     e.preventDefault();
   } else if (phase === 'lobby' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
-    lv = (lv + (k === 'ArrowLeft' ? LEVELS.length - 1 : 1)) % LEVELS.length; try { localStorage.setItem('crocLv', lv); } catch (x) {}
-    renderLobby(); sendState(); e.preventDefault();
+    if (sel === 3) sel = 0; else changeSetting(sel, k === 'ArrowLeft' ? -1 : 1);
+    renderLobby(); e.preventDefault();
   } else if (phase === 'lobby' && (k === 'ArrowUp' || k === 'ArrowDown')) {
-    tmI = (tmI + (k === 'ArrowDown' ? TIMES.length - 1 : 1)) % TIMES.length; try { localStorage.setItem('crocTm', tmI); } catch (x) {}
-    renderLobby(); sendState(); e.preventDefault();
+    sel = (sel + (k === 'ArrowUp' ? 3 : 1)) % 4; renderLobby(); e.preventDefault();
   } else if ((k === 'Escape' || k === 'Backspace' || k === 'GoBack') && phase !== 'lobby') { toLobby(); e.preventDefault(); }
 });
 
@@ -319,6 +346,13 @@ function cleanup() {
   if (turn && !online(players.get(turn.id)) && (phase === 'ready' || phase === 'show')) { turnNo++; newTurn(); }
   if ([...players.values()].filter(online).length < 2) showResults();
 }
+// мышь и касание (браузер на ТВ, ноутбук)
+$('opts').addEventListener('click', e => {
+  const o = e.target.closest('.opt'); if (!o) return;
+  const ar = e.target.closest('.ar'); sel = +o.dataset.k;
+  changeSetting(sel, ar ? +ar.dataset.d : 1); renderLobby();
+});
+$('startBtn').addEventListener('click', () => { sel = 3; startGame(); renderLobby(); });
 renderLobby();
 </script>
 </body>

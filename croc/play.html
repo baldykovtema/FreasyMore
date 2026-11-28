@@ -39,6 +39,13 @@
   .dot { width:14px; height:14px; border-radius:50%; flex:none; display:inline-block; }
   .players { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:360px; }
   .players > span { background:rgba(255,255,255,.07); border-radius:999px; padding:5px 11px; font-size:15px; }
+  .sets { display:flex; flex-direction:column; gap:8px; width:min(340px,100%); }
+  .set { display:flex; align-items:center; gap:10px; background:#11291b; border:2px solid #24402f; border-radius:14px; padding:6px; }
+  .set div { flex:1; display:flex; flex-direction:column; line-height:1.2; }
+  .set span { color:#a1a1aa; font-size:13px; }
+  .set b { font-size:19px; }
+  .set button { font:inherit; font-size:26px; font-weight:800; width:48px; height:44px; border:0; border-radius:10px; background:#1d3526; color:#bef264; }
+  .set button:active { background:#2f5a3e; }
   .rules { text-align:left; color:#cbd5e1; font-size:15px; max-width:340px; background:rgba(255,255,255,.05); border-radius:14px; padding:12px 16px; }
   .rules li { margin:4px 0; }
 </style>
@@ -113,7 +120,10 @@ function render() {
   if (st.ph === 'lobby') {
     h = `<div class="title">Ты в игре! 🎉</div>
       <div class="players">${st.pl.map(p => `<span><span class="dot" style="background:${p.c}"></span> ${esc(p.n)}</span>`).join('')}</div>
-      <div class="muted">Слова: ${esc(st.lv)} · ${st.tm} сек на ход</div>
+      <div class="sets">
+        ${[[0, 'Слова', esc(st.lv)], [1, 'Время на ход', st.tm + ' сек'], [2, 'Кругов', st.rds]].map(([k, l, v]) =>
+          `<div class="set"><button data-a="set" data-k="${k}" data-d="-1">−</button><div><span>${l}</span><b>${v}</b></div><button data-a="set" data-k="${k}" data-d="1">+</button></div>`).join('')}
+      </div>
       <ul class="rules"><li>Когда твоя очередь — тебе придёт слово.</li><li>Показывай его жестами: <b>без слов и звуков</b>, нельзя показывать буквы.</li><li>Кто угадал — получает очко, и ты тоже.</li></ul>
       ${st.pl.length >= 2 ? '<button class="btn" data-a="go">Начать игру</button>' : '<div class="muted">Ждём ещё хотя бы одного игрока…</div>'}`;
   } else if (st.ph === 'results') {
@@ -171,6 +181,7 @@ $('main').addEventListener('click', e => {
   else if (a === 'back') { picking = false; render(); }
   else if (a === 'ok') { picking = false; send('ok', { g: b.dataset.g }); }
   else if (a === 'skip') send('skip');
+  else if (a === 'set') send('set', { k: +b.dataset.k, d: +b.dataset.d });
   else if (a === 'give') { if (confirm('Сдаться и показать слово всем?')) send('give'); }
 });
 function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }

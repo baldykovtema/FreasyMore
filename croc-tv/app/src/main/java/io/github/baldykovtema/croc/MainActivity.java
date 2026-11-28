@@ -61,6 +61,14 @@ public class MainActivity extends Activity {
                 web.evaluateJavascript("dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))", null);
             return true;
         }
+        // стрелки пульта отдаём странице сами — иначе WebView может съесть их для прокрутки/фокуса
+        String arrow = k == KeyEvent.KEYCODE_DPAD_UP ? "ArrowUp" : k == KeyEvent.KEYCODE_DPAD_DOWN ? "ArrowDown"
+                : k == KeyEvent.KEYCODE_DPAD_LEFT ? "ArrowLeft" : k == KeyEvent.KEYCODE_DPAD_RIGHT ? "ArrowRight" : null;
+        if (arrow != null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN)
+                web.evaluateJavascript("dispatchEvent(new KeyboardEvent('keydown',{key:'" + arrow + "'}))", null);
+            return true;
+        }
         return super.dispatchKeyEvent(e);
     }
 
