@@ -28,6 +28,11 @@
   .btn.croc { background:linear-gradient(135deg,#65a30d,#0e7490); }
   .btn.draw { background:linear-gradient(135deg,#ec4899,#7c3aed); }
   .btn.sec { background:#262a38; }
+  .hub { display:flex; gap:22px; align-items:center; background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(251,146,60,.14)); border:1px solid rgba(167,139,250,.35); border-radius:24px; padding:24px; margin:30px 0 0; flex-wrap:wrap; }
+  .hub img { width:96px; height:96px; border-radius:24px; }
+  .hub h2 { margin:0 0 4px; font-size:26px; }
+  .hub p { margin:0 0 14px; color:#d4d4d8; max-width:560px; }
+  .hub .btn:not(.sec) { background:linear-gradient(135deg,#8b5cf6,#f97316); }
   h3 { font-size:22px; margin:40px 0 12px; }
   .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; }
@@ -46,6 +51,15 @@
   </div>
 </header>
 <main class="wrap">
+  <div class="hub">
+    <img src="tv/icon.png" alt="">
+    <div style="flex:1;min-width:240px">
+      <h2>FreasyMore TV — все игры в одном приложении</h2>
+      <p>Поставь один раз — и на телевизоре будет меню со всеми играми FreasyMore. Новые игры появляются в нём сами, переустанавливать ничего не нужно. FreasyCast тоже можно поставить прямо из меню.</p>
+      <p class="tag" style="margin:0 0 14px">В Downloader на Google TV: <code>baldykovtema.github.io/FreasyMore/FreasyMoreTV.apk</code></p>
+      <div class="btns"><a class="btn" href="FreasyMoreTV.apk" download>APK для Google TV ↓</a><a class="btn sec" href="tv/">Открыть меню в браузере</a></div>
+    </div>
+  </div>
   <div class="apps">
     <div class="app">
       <div class="top"><img src="draw/icon.png" alt=""><div><h2>Рисовалка</h2><div class="tag">Игра для компании · до 10 игроков · новое</div></div></div>

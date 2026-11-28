@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreasyMore TV</title>
+<meta name="description" content="FreasyMore TV — все игры и приложения FreasyMore для телевизора в одном меню.">
+<link rel="icon" href="../icon.png">
+<style>
+  :root { --bg:#0f1117; --card:#1a1d2a; --soft:#a1a1aa; --y:#fde047; }
+  html,body { margin:0; height:100%; background:var(--bg); color:#f4f4f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
+  body { background:radial-gradient(ellipse at top left,#2e1065 0,transparent 55%),radial-gradient(ellipse at bottom right,#7c2d12 0,transparent 55%),var(--bg); }
+  .wrap { position:fixed; inset:0; padding:4vw 5vw 3vw; display:flex; flex-direction:column; box-sizing:border-box; }
+  header { display:flex; align-items:center; gap:1.6vw; margin-bottom:3vw; }
+  h1 { margin:0; font-size:3.6vw; line-height:1; }
+  h1 span { background:linear-gradient(90deg,#a78bfa,#fb923c); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  h1 small { font-size:1.6vw; color:var(--soft); font-weight:600; margin-left:.6vw; -webkit-text-fill-color:var(--soft); }
+  #clock { margin-left:auto; font-size:2.4vw; font-weight:700; font-variant-numeric:tabular-nums; color:#e4e4e7; }
+  .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:2.2vw; align-content:start; overflow:hidden; flex:1; padding:1vw; margin:-1vw; }
+  .tile { position:relative; background:var(--card); border-radius:1.8vw; padding:1.8vw; outline:none; border:.3vw solid transparent; transition:transform .15s, border-color .15s, box-shadow .15s; cursor:pointer; display:flex; flex-direction:column; min-height:20vw; box-sizing:border-box; overflow:hidden; }
+  .tile::before { content:''; position:absolute; inset:0; background:linear-gradient(160deg,var(--c) 0,transparent 70%); opacity:.28; pointer-events:none; }
+  .tile.focus { transform:scale(1.06); border-color:#fff; box-shadow:0 1.6vw 4vw rgba(0,0,0,.55),0 0 0 .5vw color-mix(in srgb,var(--c) 45%,transparent); }
+  .tile.focus::before { opacity:.5; }
+  .tile img { width:7vw; height:7vw; border-radius:1.6vw; position:relative; }
+  .tile h2 { margin:1.3vw 0 .4vw; font-size:2.1vw; line-height:1.15; position:relative; }
+  .tile .tag { font-size:1.25vw; color:#d4d4d8; position:relative; }
+  .tile .desc { font-size:1.2vw; color:var(--soft); margin-top:.8vw; position:relative; display:none; }
+  .tile.focus .desc { display:block; }
+  .badge { position:absolute; top:1.3vw; right:1.3vw; font-size:1vw; font-weight:900; letter-spacing:.1vw; padding:.35vw .8vw; border-radius:99vw; background:var(--y); color:#111; }
+  .badge.app { background:rgba(255,255,255,.15); color:#fff; }
+  .state { margin-top:auto; padding-top:1vw; font-size:1.25vw; font-weight:700; color:#e4e4e7; position:relative; }
+  .bar { height:.5vw; border-radius:1vw; background:rgba(255,255,255,.15); overflow:hidden; margin-top:.6vw; display:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--y); }
+  footer { margin-top:2vw; display:flex; gap:3vw; font-size:1.35vw; color:var(--soft); }
+  kbd { background:rgba(255,255,255,.12); color:#fff; border-radius:.5vw; padding:.15vw .7vw; font-family:inherit; font-weight:800; }
+  #msg { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; text-align:center; background:var(--bg); font-size:1.8vw; }
+  #msg.on { display:flex; }
+  #msg b { font-size:5vw; display:block; margin-bottom:1vw; }
+  @media (max-width:900px) { .grid { grid-template-columns:repeat(2,1fr); } .tile { min-height:auto; } .tile img { width:56px; height:56px; } .tile h2 { font-size:20px; } .tile .tag,.tile .desc,.state { font-size:13px; } h1 { font-size:28px; } h1 small,#clock,footer { font-size:14px; } .wrap { overflow:auto; position:static; min-height:100%; } html,body { overflow:auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1><span>FreasyMore</span><small>TV</small></h1><div id="clock"></div></header>
+  <div class="grid" id="grid"></div>
+  <footer><span><kbd>OK</kbd> открыть</span><span><kbd>◀ ▶ ▲ ▼</kbd> выбрать</span><span><kbd>Назад</kbd> выход</span><span id="count" style="margin-left:auto"></span></footer>
+</div>
+<div id="msg"><b>📡</b><span id="msgText">Загружаем игры…</span></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const ROOT = new URL('../', location.href);
+const tv = window.FreasyTV || null;              // мост из приложения FreasyMore TV (в обычном браузере его нет)
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let apps = [], focus = 0, tiles = [];
+
+async function load() {
+  let data = null;
+  try {
+    const r = await fetch(new URL('apps.json', ROOT).href + '?t=' + Date.now(), { cache: 'no-store' });
+    data = await r.json(); store.set('fmApps', JSON.stringify(data));
+  } catch (e) {
+    try { data = JSON.parse(store.get('fmApps')); } catch (x) {}
+  }
+  if (!data || !Array.isArray(data.apps)) { $('msgText').innerHTML = 'Нет интернета. Проверь Wi-Fi и нажми <kbd>OK</kbd>.'; $('msg').classList.add('on'); return; }
+  $('msg').classList.remove('on');
+  apps = data.apps.filter(a => a && a.name && (a.type === 'web' || a.type === 'android'));
+  render();
+}
+function isNew(a) { const d = Date.parse(a.added || ''); return d && Date.now() - d < 14 * 864e5; }
+function stateText(a) {
+  if (a.type === 'web') return '▶ Играть';
+  if (!tv) return 'Подробнее';
+  return tv.isInstalled(a.package) ? '▶ Открыть' : '⬇ Установить';
+}
+function render() {
+  $('grid').innerHTML = apps.map((a, i) => `
+    <div class="tile" data-i="${i}" style="--c:${esc(a.color || '#8b5cf6')}">
+      ${isNew(a) ? '<span class="badge">НОВОЕ</span>' : a.type === 'android' ? '<span class="badge app">ПРИЛОЖЕНИЕ</span>' : ''}
+      <img src="${esc(new URL(a.icon || 'icon.png', ROOT).href)}" alt="">
+      <h2>${esc(a.name)}</h2>
+      <div class="tag">${esc(a.tag || '')}</div>
+      <div class="desc">${esc(a.desc || '')}</div>
+      <div class="state" id="st${i}">${stateText(a)}</div>
+      <div class="bar" id="bar${i}"><i></i></div>
+    </div>`).join('');
+  tiles = [...document.querySelectorAll('.tile')];
+  tiles.forEach(t => { t.onclick = () => { setFocus(+t.dataset.i); open(); }; t.onmouseenter = () => setFocus(+t.dataset.i); });
+  $('count').textContent = apps.length + ' ' + plural(apps.length, 'приложение', 'приложения', 'приложений');
+  const saved = apps.findIndex(a => a.id === store.get('fmFocus'));
+  setFocus(saved >= 0 ? saved : 0);
+}
+function plural(n, a, b, c) { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; }
+function setFocus(i) {
+  if (!tiles.length) return;
+  focus = Math.max(0, Math.min(tiles.length - 1, i));
+  tiles.forEach((t, k) => t.classList.toggle('focus', k === focus));
+  store.set('fmFocus', apps[focus].id);
+  tiles[focus].scrollIntoView({ block: 'nearest' });
+}
+function cols() { const top = tiles[0] ? tiles[0].offsetTop : 0; return Math.max(1, tiles.filter(t => t.offsetTop === top).length); }
+
+function open() {
+  const a = apps[focus]; if (!a) return;
+  if (a.type === 'web') { location.href = new URL(a.url, ROOT).href + '?app=tv'; return; }
+  if (!tv) { location.href = new URL(a.id === 'cast' ? 'cast/' : a.apk, ROOT).href; return; }
+  if (tv.isInstalled(a.package)) { tv.launch(a.package); return; }
+  $('st' + focus).textContent = 'Скачиваем…'; $('bar' + focus).style.display = 'block';
+  tv.install(a.package, new URL(a.apk, ROOT).href);
+}
+// приложение сообщает, как идёт установка
+window.onInstallProgress = (pkg, pct) => {
+  const i = apps.findIndex(a => a.package === pkg); if (i < 0) return;
+  $('bar' + i).querySelector('i').style.width = pct + '%';
+  $('st' + i).textContent = pct < 100 ? 'Скачиваем… ' + pct + '%' : 'Подтверди установку на экране';
+};
+window.onInstallError = (pkg, text) => {
+  const i = apps.findIndex(a => a.package === pkg); if (i < 0) return;
+  $('bar' + i).style.display = 'none'; $('st' + i).textContent = '⚠ ' + (text || 'Не получилось');
+};
+// вернулись в меню (например, после установки) — обновим «Установить / Открыть»
+window.onTvResume = () => apps.forEach((a, i) => { const el = $('st' + i); if (el && !/Скачиваем/.test(el.textContent)) { el.textContent = stateText(a); $('bar' + i).style.display = 'none'; } });
+
+addEventListener('keydown', e => {
+  if ($('msg').classList.contains('on')) { if (e.key === 'Enter') load(); return; }
+  const c = cols();
+  const k = e.key;
+  if (k === 'ArrowRight') setFocus(focus + 1);
+  else if (k === 'ArrowLeft') setFocus(focus - 1);
+  else if (k === 'ArrowDown') setFocus(focus + c < tiles.length ? focus + c : focus);
+  else if (k === 'ArrowUp') setFocus(focus - c >= 0 ? focus - c : focus);
+  else if (k === 'Enter' || k === ' ') open();
+  else return;
+  e.preventDefault();
+});
+function tick() { const d = new Date(); $('clock').textContent = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+tick(); setInterval(tick, 10000);
+load();
+</script>
+</body>
+</html>

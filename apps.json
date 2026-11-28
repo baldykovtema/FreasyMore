@@ -1,0 +1,9 @@
+{
+  "_readme": "Каталог FreasyMore TV. Новая игра: добавь запись сюда — она сама появится в меню на телевизорах. type=web открывается внутри FreasyMore TV, type=android — отдельное приложение (ставится по apk). added — дата, 14 дней после неё на плитке горит «НОВОЕ».",
+  "apps": [
+    { "id": "draw", "type": "web", "name": "Рисовалка", "tag": "Рисуй и угадывай · до 10 игроков", "desc": "Один рисует пальцем на телефоне, остальные угадывают со своих телефонов.", "url": "draw/", "icon": "draw/icon.png", "color": "#db2777", "added": "2026-11-28" },
+    { "id": "croc", "type": "web", "name": "Крокодил", "tag": "Покажи без слов · до 12 игроков", "desc": "Слово приходит на телефон показывающему, счёт и таймер на телевизоре.", "url": "croc/", "icon": "croc/icon.png", "color": "#65a30d", "added": "2026-11-28" },
+    { "id": "race", "type": "web", "name": "Гонки на диване", "tag": "Телефон — руль · до 4 игроков", "desc": "Наклоняй телефон, чтобы поворачивать. Три трассы и боты.", "url": "race/", "icon": "race/icon.png", "color": "#f59e0b", "added": "2026-11-28" },
+    { "id": "cast", "type": "android", "name": "FreasyCast", "tag": "Экран телефона на ТВ", "desc": "Показывай экран Android или iPhone на телевизоре по Wi-Fi.", "package": "io.github.baldykovtema.freasycast", "apk": "FreasyCast.apk", "icon": "icon.png", "color": "#7c3aed", "added": "2026-11-27" }
+  ]
+}

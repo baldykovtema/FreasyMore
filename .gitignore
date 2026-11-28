@@ -18,3 +18,7 @@ draw-tv/local.properties
 draw-tv/.gradle/
 draw-tv/build/
 draw-tv/app/build/
+tv-app/local.properties
+tv-app/.gradle/
+tv-app/build/
+tv-app/app/build/
