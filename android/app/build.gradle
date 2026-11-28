@@ -2,6 +2,15 @@ plugins { id 'com.android.application' }
 android {
     namespace 'io.github.baldykovtema.freasycast'
     compileSdk 36
-    defaultConfig { applicationId 'io.github.baldykovtema.freasycast'; minSdk 26; targetSdk 36; versionCode 1; versionName '1.0' }
+    defaultConfig { applicationId 'io.github.baldykovtema.freasycast'; minSdk 26; targetSdk 36; versionCode 2; versionName '2.0' }
     buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { resources { excludes += ['META-INF/versions/**', 'META-INF/LICENSE*', 'META-INF/NOTICE*'] } }
+}
+dependencies {
+    // AirPlay: подписи Ed25519, обмен ключами Curve25519, бинарные plist (как в java-airplay-lib)
+    implementation 'net.i2p.crypto:eddsa:0.3.0'
+    implementation 'org.whispersystems:curve25519-java:0.5.0'
+    implementation 'com.googlecode.plist:dd-plist:1.23'
+    implementation 'org.slf4j:slf4j-api:1.7.36'
 }

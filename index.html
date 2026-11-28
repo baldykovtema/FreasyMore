@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FreasyCast</title>
-<meta name="description" content="FreasyCast — бесплатное приложение: показывай экран телефона Android на Google TV по Wi-Fi.">
+<meta name="description" content="FreasyCast — бесплатное приложение для Google TV: показывай экран Android-телефона или iPhone (AirPlay) по Wi-Fi.">
 <link rel="icon" href="icon.png">
 <style>
   :root { --bg:#0f1117; --card:#181b25; --line:#2a2e3d; --text:#f4f4f5; --soft:#a1a1aa; --accent:#8b5cf6; --accent2:#2563eb; }
@@ -34,9 +34,9 @@
 <header>
   <div class="wrap">
     <div class="brand"><img src="icon.png" alt=""><h1>FreasyCast</h1></div>
-    <p class="lead">Показывай экран телефона Android на Google TV. Видео, игры и фото — со звуком, по Wi-Fi, без проводов и без аккаунтов.</p>
+    <p class="lead">Показывай экран телефона на Google TV — с Android через приложение, а с iPhone и iPad через встроенный AirPlay. Видео, игры и фото со звуком, по Wi-Fi, без проводов и аккаунтов.</p>
     <a class="btn" href="FreasyCast.apk" download>Скачать APK ↓</a>
-    <div class="meta">Версия 1.0 · одно приложение для телефона и телевизора · Android 8+ · около 0,7 МБ</div>
+    <div class="meta">Версия 2.0 · новое: AirPlay для iPhone и iPad · одно приложение для телефона и телевизора · Android 8+ · около 1 МБ</div>
   </div>
 </header>
 <main class="wrap">
@@ -61,6 +61,15 @@
       </ol>
     </div>
     <div class="card">
+      <h3>3. С iPhone или iPad (AirPlay)</h3>
+      <ol>
+        <li>На iPhone ничего ставить не нужно — только FreasyCast на телевизоре.</li>
+        <li>Подключи iPhone к той же Wi-Fi сети, что и телевизор.</li>
+        <li>Открой Пункт управления → «Повтор экрана».</li>
+        <li>Выбери название телевизора — экран iPhone появится на ТВ вместе со звуком.</li>
+      </ol>
+    </div>
+    <div class="card">
       <h3>Если телевизор не нашёлся</h3>
       <p class="muted" style="margin:0">На экране телевизора написан адрес вроде <code>192.168.1.20</code>. Введи его в поле «Подключиться по адресу» на телефоне и нажми «Вперёд».</p>
     </div>
@@ -68,12 +77,13 @@
 
   <h2>Вопросы</h2>
   <details><summary>Есть ли звук?</summary><p class="muted">Да, на Android 10 и новее. Звук берётся из видео и игр. Некоторые приложения (например, с платными фильмами) запрещают запись своего звука и картинки — тогда их не видно и не слышно.</p></details>
+  <details><summary>iPhone не видит телевизор в «Повторе экрана»</summary><p class="muted">FreasyCast должен быть открыт на телевизоре. Проверь, что iPhone и телевизор в одной сети. Если не помогло — выключи и включи Wi-Fi на iPhone. Приложения с защищёнными фильмами (Netflix и подобные) через «Повтор экрана» показывают чёрный экран — так решила Apple.</p></details>
   <details><summary>Как остановить трансляцию?</summary><p class="muted">Кнопкой «Остановить трансляцию» в приложении или в уведомлении на телефоне. На телевизоре можно просто нажать «Назад».</p></details>
   <details><summary>Почему картинка тормозит?</summary><p class="muted">Скорость зависит от Wi-Fi. Лучше всего — роутер на 5 ГГц и телевизор недалеко от него.</p></details>
   <details><summary>Телефон пишет «Не удалось подключиться»</summary><p class="muted">Проверь, что FreasyCast открыт на телевизоре, и что телефон и телевизор в одной сети (не гостевой Wi-Fi).</p></details>
   <details><summary>Android говорит, что файл может быть опасен</summary><p class="muted">Так Android предупреждает о любом приложении не из Google Play. FreasyCast ничего не отправляет в интернет — изображение идёт только по твоей Wi-Fi сети прямо на телевизор.</p></details>
 
-  <footer>✦ FreasyCast — сделано FreasyGames</footer>
+  <footer>✦ FreasyCast — сделано FreasyGames. AirPlay работает на основе открытой библиотеки <a href="https://github.com/serezhka/java-airplay-lib" style="color:inherit">java-airplay-lib</a> (MIT). AirPlay и iPhone — товарные знаки Apple Inc.; FreasyCast не связан с Apple.</footer>
 </main>
 </body>
 </html>

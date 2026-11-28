@@ -36,7 +36,10 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 
 /** Экран телевизора: ждёт телефон и показывает его экран. */
-public class ReceiverActivity extends Activity implements SurfaceHolder.Callback {
+public class ReceiverActivity extends Activity implements SurfaceHolder.Callback, AirPlayServer.Screen {
+    /** Тот, кто сейчас показывает картинку (телефон FreasyCast или iPhone по AirPlay). */
+    interface Owner { void kick(); }
+
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout root;
     private SurfaceView surfaceView;
@@ -48,7 +51,8 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
     private volatile boolean serving;
     private ServerSocket server;
     private Thread acceptThread;
-    private volatile Socket current;
+    private Owner owner;
+    private AirPlayServer airPlay;
     private NsdManager nsd;
     private NsdManager.RegistrationListener regListener;
     private WifiManager.WifiLock wifiLock;
@@ -89,7 +93,8 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
         TextView steps = text(
                 "1. Установи FreasyCast на телефон Android: " + Proto.SITE + "\n" +
                 "2. Подключи телефон к той же Wi-Fi сети, что и телевизор\n" +
-                "3. Открой FreasyCast на телефоне и выбери «" + deviceName + "»", 20, 0xffd4d4d8, false);
+                "3. Открой FreasyCast на телефоне и выбери «" + deviceName + "»\n" +
+                "iPhone и iPad: Пункт управления → Повтор экрана → «" + deviceName + "»", 20, 0xffd4d4d8, false);
         steps.setGravity(Gravity.START);
         steps.setLineSpacing(dp(6), 1f);
         infoPanel.addView(steps);
@@ -123,6 +128,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
 
     private void startServer() {
         serving = true;
+        showWaiting();
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wm != null) {
             int mode = Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF;
@@ -131,12 +137,18 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
         }
         acceptThread = new Thread(this::acceptLoop, "tv-accept");
         acceptThread.start();
+        airPlay = new AirPlayServer(this, this, deviceName);
+        airPlay.start();
     }
 
     private void stopServer() {
         serving = false;
         try { if (server != null) server.close(); } catch (IOException ignored) {}
-        try { Socket c = current; if (c != null) c.close(); } catch (IOException ignored) {}
+        if (airPlay != null) airPlay.stop();
+        airPlay = null;
+        Owner o;
+        synchronized (this) { o = owner; owner = null; }
+        if (o != null) o.kick();
         if (nsd != null && regListener != null) {
             try { nsd.unregisterService(regListener); } catch (Exception ignored) {}
         }
@@ -155,9 +167,6 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
             ui.post(() -> { showAddress(port); register(port); });
             while (serving) {
                 Socket c = ss.accept();
-                Socket prev = current;
-                current = c; // новый телефон перехватывает экран
-                if (prev != null) try { prev.close(); } catch (IOException ignored) {}
                 new Thread(() -> handle(c), "tv-client").start();
             }
         } catch (IOException e) {
@@ -191,15 +200,16 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
     private void handle(Socket c) {
         Decoder dec = null;
         AudioTrack track = null;
+        Owner me = () -> { try { c.close(); } catch (IOException ignored) {} };
         try {
             c.setTcpNoDelay(true);
             c.setReceiveBufferSize(1024 * 1024);
             DataInputStream in = new DataInputStream(new BufferedInputStream(c.getInputStream(), 256 * 1024));
             if (!Proto.MAGIC.equals(in.readUTF())) return;
             String phone = in.readUTF();
-            ui.post(() -> stateText.setText("Подключается " + phone + "…"));
+            claim(me, phone);
             byte[] buf = new byte[1024 * 1024];
-            while (serving && current == c) {
+            while (serving && !c.isClosed()) {
                 int type = in.readUnsignedByte();
                 int len = in.readInt();
                 long pts = in.readLong();
@@ -211,8 +221,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
                         ByteBuffer bb = ByteBuffer.wrap(buf, 0, len);
                         int w = bb.getInt(), h = bb.getInt();
                         if (dec != null) dec.release();
-                        dec = new Decoder(w, h, waitSurface());
-                        ui.post(() -> showVideo(w, h));
+                        dec = openVideo(me, w, h);
                         break;
                     }
                     case Proto.VIDEO: {
@@ -241,10 +250,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
             if (dec != null) dec.release();
             if (track != null) { try { track.stop(); } catch (Exception ignored) {} track.release(); }
             try { c.close(); } catch (IOException ignored) {}
-            if (current == c) {
-                current = null;
-                ui.post(this::showWaiting);
-            }
+            release(me);
         }
     }
 
@@ -261,6 +267,32 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
                 .build();
         t.play();
         return t;
+    }
+
+    // ---------- Кто владеет экраном ----------
+
+    @Override public void claim(Owner o, String who) {
+        Owner prev;
+        synchronized (this) { prev = owner; owner = o; }
+        if (prev != null && prev != o) prev.kick(); // новое устройство перехватывает экран
+        ui.post(() -> stateText.setText("Подключается " + who + "…"));
+    }
+
+    @Override public void release(Owner o) {
+        synchronized (this) {
+            if (owner != o) return;
+            owner = null;
+        }
+        ui.post(this::showWaiting);
+    }
+
+    @Override public Decoder openVideo(Owner o, int w, int h) throws Exception {
+        synchronized (this) {
+            if (owner != o) { Owner prev = owner; owner = o; if (prev != null) prev.kick(); }
+        }
+        Decoder d = new Decoder(w, h, waitSurface());
+        ui.post(() -> showVideo(w, h));
+        return d;
     }
 
     private android.view.Surface waitSurface() throws InterruptedException {
@@ -300,7 +332,7 @@ public class ReceiverActivity extends Activity implements SurfaceHolder.Callback
     }
 
     /** Аппаратный H.264-декодер, рисующий прямо на экран. */
-    private static final class Decoder {
+    static final class Decoder {
         private final MediaCodec codec;
         private volatile boolean alive = true;
         private final Thread outThread;
