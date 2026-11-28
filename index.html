@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FreasyMore</title>
-<meta name="description" content="FreasyMore — бесплатные приложения для телевизора от FreasyGames: FreasyCast и Гонки на диване.">
+<meta name="description" content="FreasyMore — бесплатные приложения для телевизора от FreasyGames: FreasyCast, Гонки на диване и Крокодил.">
 <link rel="icon" href="icon.png">
 <style>
   :root { --bg:#0f1117; --card:#181b25; --line:#2a2e3d; --text:#f4f4f5; --soft:#a1a1aa; --accent:#8b5cf6; --accent2:#2563eb; }
@@ -25,6 +25,7 @@
   .btns { display:flex; flex-wrap:wrap; gap:10px; margin-top:auto; }
   .btn { display:inline-block; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; text-decoration:none; font-weight:700; padding:12px 20px; border-radius:13px; }
   .btn.race { background:linear-gradient(135deg,#f59e0b,#e11d48); }
+  .btn.croc { background:linear-gradient(135deg,#65a30d,#0e7490); }
   .btn.sec { background:#262a38; }
   h3 { font-size:22px; margin:40px 0 12px; }
   .steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
@@ -46,7 +47,12 @@
 <main class="wrap">
   <div class="apps">
     <div class="app">
-      <div class="top"><img src="race/icon.png" alt=""><div><h2>Гонки на диване</h2><div class="tag">Игра · до 4 игроков · новое</div></div></div>
+      <div class="top"><img src="croc/icon.png" alt=""><div><h2>Крокодил</h2><div class="tag">Игра для компании · до 12 игроков · новое</div></div></div>
+      <p>Счёт и таймер на телевизоре, а загаданное слово приходит прямо на телефон того, кто показывает. Показывай без слов, остальные угадывают вслух. Три уровня слов.</p>
+      <div class="btns"><a class="btn croc" href="FreasyCroc.apk" download>APK для Google TV ↓</a><a class="btn sec" href="croc/">Играть в браузере</a></div>
+    </div>
+    <div class="app">
+      <div class="top"><img src="race/icon.png" alt=""><div><h2>Гонки на диване</h2><div class="tag">Игра · до 4 игроков</div></div></div>
       <p>Трасса на телевизоре, а руль — твой телефон: наклоняй его, чтобы поворачивать. Три трассы, ускорители и боты, если играешь один.</p>
       <div class="btns"><a class="btn race" href="FreasyRace.apk" download>APK для Google TV ↓</a><a class="btn sec" href="race/">Играть в браузере</a></div>
     </div>
@@ -54,6 +60,34 @@
       <div class="top"><img src="icon.png" alt=""><div><h2>FreasyCast</h2><div class="tag">Трансляция экрана · Android и iPhone</div></div></div>
       <p>Показывай экран телефона на Google TV по Wi-Fi: с Android через приложение, с iPhone и iPad через AirPlay. Со звуком.</p>
       <div class="btns"><a class="btn" href="FreasyCast.apk" download>Скачать APK ↓</a><a class="btn sec" href="cast/">Подробнее</a></div>
+    </div>
+  </div>
+
+  <h3>Как играть в «Крокодила»</h3>
+  <div class="steps">
+    <div class="card">
+      <b class="h">1. Телевизор</b>
+      <ol>
+        <li>В приложении <b>Downloader</b> на Google TV введи адрес:<br><code>baldykovtema.github.io/FreasyMore/FreasyCroc.apk</code></li>
+        <li>Установи и открой «Крокодил».</li>
+        <li>Пультом выбери слова (◀ ▶) и время на ход (▲ ▼).</li>
+      </ol>
+      <p class="tag" style="margin:10px 0 0">Или просто открой в браузере ТВ или ноутбука <code>baldykovtema.github.io/FreasyMore/croc</code></p>
+    </div>
+    <div class="card">
+      <b class="h">2. Телефоны</b>
+      <ol>
+        <li>Каждый игрок сканирует QR-код с экрана и пишет имя.</li>
+        <li>Нужно хотя бы 2 игрока. Нажми OK на пульте или «Начать игру».</li>
+      </ol>
+    </div>
+    <div class="card">
+      <b class="h">3. Игра</b>
+      <ol>
+        <li>Тот, чья очередь, видит слово на своём телефоне и жмёт «Поехали!».</li>
+        <li>Показывает жестами — без слов и звуков. Остальные угадывают вслух.</li>
+        <li>Угадали — жми «Угадали!» и выбери, кто: очко получают оба. Два круга — и итоги.</li>
+      </ol>
     </div>
   </div>
 

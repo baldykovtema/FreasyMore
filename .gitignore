@@ -9,3 +9,8 @@ race-tv/local.properties
 race-tv/.gradle/
 race-tv/build/
 race-tv/app/build/
+.claude/
+croc-tv/local.properties
+croc-tv/.gradle/
+croc-tv/build/
+croc-tv/app/build/

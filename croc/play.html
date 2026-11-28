@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1f14">
+<title>Крокодил · телефон</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root { --c:#4ade80; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; background:#0b1f14; color:#f4f4f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { overscroll-behavior:none; }
+  .screen { position:fixed; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); text-align:center; overflow-y:auto; }
+  .screen.on { display:flex; }
+  h1 { font-size:30px; margin:0 0 6px; }
+  h1 .g { background:linear-gradient(90deg,#bef264,#4ade80,#22d3ee); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  p { color:#a1a1aa; margin:4px 0 18px; }
+  input { font:inherit; font-size:22px; padding:14px 16px; border-radius:14px; border:2px solid #24402f; background:#11291b; color:#fff; width:min(320px,100%); text-align:center; margin-bottom:12px; }
+  #code { text-transform:uppercase; letter-spacing:6px; font-weight:800; }
+  .btn { font:inherit; font-size:20px; font-weight:800; border:0; border-radius:16px; padding:16px 28px; color:#0b1f14; background:linear-gradient(135deg,#bef264,#4ade80); width:min(340px,100%); user-select:none; -webkit-user-select:none; }
+  .btn:active { filter:brightness(1.15); transform:scale(.98); }
+  .btn.sec { background:#1d3526; color:#e4e4e7; font-size:17px; padding:13px 20px; }
+  .btn.red { background:#3f1d24; color:#fecaca; font-size:17px; padding:13px 20px; }
+  .btn:disabled { opacity:.4; }
+  .err { color:#f87171; min-height:22px; }
+  .top { position:fixed; top:max(10px,env(safe-area-inset-top)); left:0; right:0; display:flex; justify-content:center; gap:8px; font-weight:700; font-size:16px; pointer-events:none; }
+  .chip { background:rgba(255,255,255,.08); border-radius:999px; padding:6px 14px; }
+  .chip b { color:#bef264; }
+  #main { gap:14px; }
+  .title { font-size:26px; font-weight:900; line-height:1.2; }
+  .muted { color:#a1a1aa; font-size:16px; }
+  .word { font-size:min(13vw,56px); font-weight:900; text-transform:uppercase; color:#bef264; line-height:1.05; word-break:break-word; padding:18px 10px; border-radius:22px; background:#11291b; width:min(360px,100%); border:3px solid #24402f; }
+  .word.hid { color:transparent; text-shadow:0 0 22px rgba(190,242,100,.7); }
+  .timer { font-size:44px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .timer.warn { color:#fca5a5; }
+  .list { display:flex; flex-direction:column; gap:8px; width:min(340px,100%); }
+  .list button { font:inherit; font-size:19px; font-weight:700; border:0; border-radius:14px; padding:14px 16px; color:#fff; background:#1d3526; display:flex; align-items:center; gap:10px; }
+  .dot { width:14px; height:14px; border-radius:50%; flex:none; display:inline-block; }
+  .players { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:360px; }
+  .players > span { background:rgba(255,255,255,.07); border-radius:999px; padding:5px 11px; font-size:15px; }
+  .rules { text-align:left; color:#cbd5e1; font-size:15px; max-width:340px; background:rgba(255,255,255,.05); border-radius:14px; padding:12px 16px; }
+  .rules li { margin:4px 0; }
+</style>
+</head>
+<body>
+<div class="screen on" id="join">
+  <h1>🐊 <span class="g">Крокодил</span></h1>
+  <p>Игра идёт на телевизоре. Телефон покажет тебе слово.</p>
+  <input id="code" maxlength="4" placeholder="КОД" autocomplete="off">
+  <input id="name" maxlength="14" placeholder="Твоё имя" autocomplete="off">
+  <button class="btn" id="joinBtn">Играть!</button>
+  <div class="err" id="err"></div>
+</div>
+
+<div class="screen" id="main"></div>
+<div class="top" id="top" style="display:none"><span class="chip" id="me"></span><span class="chip" id="score"></span></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="net.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let myId = store.get('crocId'); if (!myId) { myId = Math.random().toString(36).slice(2, 10); store.set('crocId', myId); }
+const q = new URLSearchParams(location.search);
+$('code').value = (q.get('r') || '').toUpperCase();
+$('name').value = store.get('crocName') || '';
+if ($('code').value) setTimeout(() => $('name').focus(), 50);
+
+let net = null, pnet = null, roomCode = '', joined = false, myName = '', st = null, lastSt = 0;
+let word = null, wordN = 0, peek = false, picking = false, tl = 0, tlAt = 0;
+
+$('joinBtn').onclick = () => {
+  const code = $('code').value.trim().toUpperCase(), name = $('name').value.trim() || 'Игрок';
+  if (!/^[A-Z]{4}$/.test(code)) { $('err').textContent = 'Введи код из 4 букв с экрана телевизора'; return; }
+  store.set('crocName', name); myName = name; roomCode = code;
+  $('err').textContent = 'Подключаемся…';
+  if (net) net.close(); if (pnet) pnet.close(); pnet = null; joined = false;
+  net = crocChannel(code, onMsg, s => { if (s === 'SUBSCRIBED') hello(); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') $('err').textContent = 'Нет связи. Проверь интернет.'; });
+  setTimeout(() => { if (!joined) $('err').textContent = 'Телевизор не отвечает. Проверь код — он на экране ТВ.'; }, 6000);
+};
+function hello() { net.send({ t: 'hi', id: myId, n: myName }); }
+function send(t, extra) { if (net) net.send(Object.assign({ t, id: myId }, extra || {})); }
+
+function onPriv(m) {
+  if (m.t === 'w') { if (m.n !== wordN) { peek = false; } word = m.w; wordN = m.n; vib([30, 40, 30]); render(); }
+}
+function onMsg(m) {
+  if (m.to && m.to !== myId) return;
+  if (m.t === 'full') { $('err').textContent = 'Все места заняты 😕'; return; }
+  if (m.t === 'who') { hello(); return; }
+  if (m.t !== 'st') return;
+  const me = (m.pl || []).find(p => p.id === myId);
+  if (!me) { if (joined) hello(); return; }
+  const prev = st; st = m; lastSt = performance.now();
+  tl = m.tl; tlAt = performance.now();
+  if (!pnet) pnet = crocChannel(roomCode + '-p-' + myId, onPriv);
+  if (!joined) { joined = true; $('join').classList.remove('on'); $('main').classList.add('on'); $('top').style.display = ''; }
+  document.documentElement.style.setProperty('--c', me.c);
+  $('me').innerHTML = '<span class="dot" style="background:' + me.c + '"></span> ' + esc(me.n);
+  $('score').innerHTML = 'Очки: <b>' + me.s + '</b>';
+  if (!prev || prev.ph !== m.ph || prev.n !== m.n) { picking = false; if (m.sh === myId && prev && prev.n !== m.n) vib([80, 60, 80]); }
+  if (m.sh === myId && (m.ph === 'ready' || m.ph === 'show') && (wordN !== m.n || !word)) { if (wordN !== m.n) word = null; send('need'); }
+  render();
+}
+
+let lastHtml = '';
+function render() {
+  if (!st) return;
+  const mine = st.sh === myId, sh = (st.pl || []).find(p => p.id === st.sh), shName = sh ? esc(sh.n) : '';
+  let h = '';
+  if (st.ph === 'lobby') {
+    h = `<div class="title">Ты в игре! 🎉</div>
+      <div class="players">${st.pl.map(p => `<span><span class="dot" style="background:${p.c}"></span> ${esc(p.n)}</span>`).join('')}</div>
+      <div class="muted">Слова: ${esc(st.lv)} · ${st.tm} сек на ход</div>
+      <ul class="rules"><li>Когда твоя очередь — тебе придёт слово.</li><li>Показывай его жестами: <b>без слов и звуков</b>, нельзя показывать буквы.</li><li>Кто угадал — получает очко, и ты тоже.</li></ul>
+      ${st.pl.length >= 2 ? '<button class="btn" data-a="go">Начать игру</button>' : '<div class="muted">Ждём ещё хотя бы одного игрока…</div>'}`;
+  } else if (st.ph === 'results') {
+    const list = [...st.pl].sort((a, b) => b.s - a.s), mine = list.find(p => p.id === myId), pos = 1 + list.filter(p => p.s > mine.s).length, tie = list.filter(p => p.s === mine.s).length > 1;
+    h = `<div class="title">${pos === 1 ? (tie ? '🤝 Ничья — ты среди лучших!' : '🥇 Ты победил(а)!') : 'Место ' + pos + ' из ' + list.length}</div>
+      <div class="players">${list.map(p => `<span><span class="dot" style="background:${p.c}"></span> ${esc(p.n)} — ${p.s}</span>`).join('')}</div>
+      <button class="btn" data-a="go">Ещё раз!</button>`;
+  } else if (st.ph === 'reveal') {
+    const r = st.rv || {};
+    h = `<div class="title">${r.ok ? '✅ Угадали!' : '⏰ Время вышло'}</div><div class="word">${esc(r.word || '')}</div>
+      <div class="muted">${r.ok && r.by ? 'Угадал(а) ' + esc(r.by) : ''}</div><div class="muted">Сейчас следующий ход…</div>`;
+  } else if (!mine) {
+    h = `<div class="muted">Показывает</div><div class="title" style="color:${sh ? sh.c : '#fff'};font-size:34px">${shName}</div>
+      ${st.ph === 'show' ? `<div class="timer" id="tm"></div><div class="muted">Смотри на показывающего и угадывай вслух! 🗣️</div>` : `<div class="muted">${shName} смотрит слово…<br>Приготовься угадывать!</div>`}`;
+  } else if (!word) {
+    h = `<div class="title">Твоя очередь!</div><div class="muted">Получаем слово…</div>`;
+  } else if (st.ph === 'ready') {
+    h = `<div class="title">Твоя очередь показывать! 🐊</div>
+      <div class="muted">Прикрой экран от остальных</div>
+      <div class="word ${peek ? '' : 'hid'}" data-a="peek">${peek ? esc(word) : 'нажми'}</div>
+      <div class="muted">${peek ? 'Запомнил(а)? Жми «Поехали» — пойдёт таймер' : 'Нажми на карточку, чтобы увидеть слово'}</div>
+      <button class="btn" data-a="open" ${peek ? '' : 'disabled'}>Поехали!</button>`;
+  } else if (picking) {
+    const others = st.pl.filter(p => p.id !== myId);
+    h = `<div class="title">Кто угадал?</div><div class="list">
+      ${others.map(p => `<button data-a="ok" data-g="${p.id}"><span class="dot" style="background:${p.c}"></span>${esc(p.n)}</button>`).join('')}
+      <button data-a="ok" data-g="" style="background:#11291b">Кто-то без телефона</button></div>
+      <button class="btn sec" data-a="back">Назад</button>`;
+  } else {
+    h = `<div class="timer" id="tm"></div>
+      <div class="word" data-a="hide">${esc(word)}</div>
+      <div class="muted">Показывай без слов! Нажми на слово, чтобы скрыть</div>
+      <button class="btn" data-a="pick">✅ Угадали!</button>
+      <button class="btn sec" data-a="skip" ${st.sk > 0 ? '' : 'disabled'}>🔄 Другое слово (${st.sk})</button>
+      <button class="btn red" data-a="give">Сдаюсь</button>`;
+  }
+  if (h !== lastHtml) { lastHtml = h; $('main').innerHTML = h; }
+  tickTimer();
+}
+function tickTimer() {
+  const el = $('tm'); if (!el || !st || st.ph !== 'show') return;
+  const left = Math.max(0, Math.ceil(tl - (performance.now() - tlAt) / 1000));
+  el.textContent = left; el.classList.toggle('warn', left <= 10);
+}
+setInterval(tickTimer, 250);
+
+$('main').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a; vib(12);
+  if (a === 'go') send('go');
+  else if (a === 'peek') { peek = !peek; render(); }
+  else if (a === 'hide') { b.classList.toggle('hid'); }
+  else if (a === 'open') send('open');
+  else if (a === 'pick') { picking = true; render(); }
+  else if (a === 'back') { picking = false; render(); }
+  else if (a === 'ok') { picking = false; send('ok', { g: b.dataset.g }); }
+  else if (a === 'skip') send('skip');
+  else if (a === 'give') { if (confirm('Сдаться и показать слово всем?')) send('give'); }
+});
+function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+setInterval(() => {
+  if (!joined) return;
+  send('ping');
+  if (performance.now() - lastSt > 6000) { hello(); lastSt = performance.now(); }
+}, 4000);
+addEventListener('pagehide', () => { if (net && joined) send('bye'); });
+</script>
+</body>
+</html>

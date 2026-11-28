@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крокодил</title>
+<meta name="description" content="Крокодил на телевизоре — слово приходит на телефон, показывай его без слов. До 12 игроков.">
+<link rel="icon" href="icon.png">
+<style>
+  html,body { margin:0; height:100%; overflow:hidden; color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(ellipse at 20% 0%,#166534 0,transparent 60%),radial-gradient(ellipse at 100% 100%,#0e7490 0,transparent 55%),#0b1f14; }
+  .scr { position:fixed; inset:0; display:none; align-items:center; justify-content:center; }
+  .scr.on { display:flex; }
+  .panel { display:flex; gap:5vw; align-items:center; background:rgba(10,20,16,.82); border:2px solid rgba(255,255,255,.12); border-radius:3vw; padding:3.5vw 4.5vw; box-shadow:0 2vw 6vw rgba(0,0,0,.5); max-width:92vw; }
+  h1 { margin:0 0 .6vw; font-size:5vw; line-height:1.05; }
+  h1 .g { background:linear-gradient(90deg,#bef264,#4ade80,#22d3ee); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-size:1.55vw; color:#cbd5e1; margin:0 0 1.6vw; }
+  .qrbox { background:#fff; padding:1.1vw; border-radius:1.4vw; width:15vw; height:15vw; }
+  .qrbox img, .qrbox canvas { width:100% !important; height:100% !important; }
+  .code { text-align:center; font-size:1.3vw; color:#cbd5e1; margin-top:1vw; }
+  .code b { display:block; font-size:3.4vw; letter-spacing:.5vw; color:#bef264; }
+  .slots { display:grid; grid-template-columns:repeat(3,1fr); gap:.8vw; margin-bottom:1.6vw; min-height:4vw; }
+  .slot { display:flex; align-items:center; gap:.7vw; font-size:1.45vw; padding:.7vw 1vw; border-radius:.9vw; background:rgba(255,255,255,.1); min-width:12vw; white-space:nowrap; overflow:hidden; }
+  .slot.empty { background:transparent; border:2px dashed rgba(255,255,255,.15); color:#94a3b8; }
+  .dot { width:1.4vw; height:1.4vw; border-radius:50%; flex:none; }
+  .opts { display:flex; gap:1vw; margin-bottom:1.4vw; font-size:1.45vw; color:#cbd5e1; flex-wrap:wrap; }
+  .opts span { background:rgba(255,255,255,.07); padding:.5vw 1vw; border-radius:.8vw; }
+  .opts b { color:#fff; }
+  .hint { font-size:1.4vw; color:#e2e8f0; }
+  kbd { background:#bef264; color:#111; border-radius:.5vw; padding:.1vw .7vw; font-weight:800; font-family:inherit; }
+  /* игра */
+  #game { justify-content:flex-start; align-items:stretch; }
+  .stage { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:3vw; }
+  .who { font-size:2.2vw; color:#cbd5e1; }
+  .who b { font-size:5.4vw; display:block; line-height:1.1; margin:.4vw 0 1vw; }
+  .big { font-size:2.4vw; color:#e2e8f0; max-width:60vw; }
+  .ring { position:relative; width:22vw; height:22vw; margin:1.5vw 0; }
+  .ring svg { width:100%; height:100%; transform:rotate(-90deg); }
+  .ring .t { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:7vw; font-weight:900; font-variant-numeric:tabular-nums; }
+  .letters { font-size:2vw; color:#94a3b8; letter-spacing:.4vw; }
+  .word { font-size:7vw; font-weight:900; line-height:1.05; margin:1vw 0; color:#bef264; text-transform:uppercase; word-break:break-word; }
+  .word.fail { color:#fca5a5; }
+  .side { width:26vw; background:rgba(0,0,0,.35); padding:2.2vw 1.8vw; display:flex; flex-direction:column; gap:.5vw; overflow:hidden; }
+  .side h3 { margin:0 0 .8vw; font-size:1.8vw; color:#cbd5e1; font-weight:700; }
+  .side .round { font-size:1.3vw; color:#94a3b8; margin-bottom:.8vw; }
+  .pr { display:flex; align-items:center; gap:.8vw; font-size:1.7vw; padding:.5vw .8vw; border-radius:.8vw; }
+  .pr.cur { background:rgba(190,242,100,.16); outline:2px solid rgba(190,242,100,.5); }
+  .pr .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pr .sc { margin-left:auto; font-weight:800; font-variant-numeric:tabular-nums; }
+  .pop { animation:pop .5s ease-out; }
+  @keyframes pop { 0% { transform:scale(.6); opacity:0; } 70% { transform:scale(1.08); } 100% { transform:scale(1); opacity:1; } }
+  /* итоги */
+  .res { background:rgba(10,20,16,.9); border-radius:3vw; padding:3vw 5vw; min-width:42vw; text-align:center; border:2px solid rgba(255,255,255,.12); }
+  .res h2 { font-size:4vw; margin:0 0 2vw; }
+  .row { display:flex; align-items:center; gap:1.4vw; font-size:2.2vw; padding:.5vw 0; text-align:left; }
+  .row .pl { width:4vw; font-weight:800; }
+  .row .tm { margin-left:auto; color:#bef264; font-weight:800; }
+  .res .hint { margin-top:2vw; }
+</style>
+</head>
+<body>
+
+<div class="scr on" id="lobby">
+  <div class="panel">
+    <div>
+      <div class="qrbox" id="qr"></div>
+      <div class="code">Код комнаты<b id="code">····</b></div>
+    </div>
+    <div style="max-width:44vw">
+      <h1>🐊 <span class="g">Крокодил</span></h1>
+      <p class="sub">Наведи камеру телефона на QR-код или открой <b id="playurl"></b> и введи код.<br>Слово придёт на телефон — показывай его жестами, без слов!</p>
+      <div class="slots" id="slots"></div>
+      <div class="opts"><span>◀ ▶ Слова: <b id="lvname"></b></span><span>▲ ▼ Время: <b id="tmname"></b></span><span>Кругов: <b id="rdname"></b></span></div>
+      <div class="hint" id="starthint">Ждём игроков…</div>
+    </div>
+  </div>
+</div>
+
+<div class="scr" id="game">
+  <div class="stage" id="stage"></div>
+  <div class="side"><h3>Счёт</h3><div class="round" id="round"></div><div id="board"></div></div>
+</div>
+
+<div class="scr" id="results"><div class="res"><h2>🏆 Итоги</h2><div id="reslist"></div><div class="hint" id="reshint"></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="net.js"></script>
+<script src="words.js"></script>
+<script>
+'use strict';
+const MAX = 12, ROUNDS = 2, MAX_SKIPS = 2;
+const COLORS = ['#ef4444','#3b82f6','#facc15','#22c55e','#a855f7','#f97316','#ec4899','#14b8a6','#eab308','#6366f1','#84cc16','#f43f5e'];
+const LEVELS = [['easy', 'Лёгкие'], ['medium', 'Средние'], ['hard', 'Сложные'], ['mix', 'Вперемешку']];
+const TIMES = [45, 60, 90, 120];
+const $ = id => document.getElementById(id);
+let lv = 0, tmI = 1;
+try { lv = +(localStorage.getItem('crocLv') || 0) % LEVELS.length; tmI = +(localStorage.getItem('crocTm') ?? 1) % TIMES.length; } catch (e) {}
+
+// ---------- комната ----------
+const ABC = 'ABCDEFGHKMNPRSTUVWXYZ';
+let code = null;
+try { code = sessionStorage.getItem('crocCode'); } catch (e) {}
+if (!code) { code = ''; for (let i = 0; i < 4; i++) code += ABC[Math.floor(Math.random() * ABC.length)]; try { sessionStorage.setItem('crocCode', code); } catch (e) {} }
+const playUrl = new URL('play.html', location.href);
+$('code').textContent = code;
+$('playurl').textContent = (playUrl.host + playUrl.pathname).replace(/\.html$/, '');
+try { new QRCode($('qr'), { text: playUrl.href + '?r=' + code, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); } catch (e) { $('qr').textContent = 'QR не загрузился'; }
+
+const players = new Map(); // id -> {id,name,color,score,join,seen,ch}
+let joinN = 0, netOk = false, net = null;
+try { net = crocChannel(code, onMsg, s => { netOk = s === 'SUBSCRIBED'; renderLobby(); }); } catch (e) { console.error(e); }
+
+function onMsg(m) {
+  if (!m || !m.id) return;
+  let p = players.get(m.id);
+  const now = performance.now();
+  if (m.t === 'hi') {
+    if (!p) {
+      if (players.size >= MAX) { net.send({ t: 'full', to: m.id }); return; }
+      const used = new Set([...players.values()].map(x => x.color));
+      p = { id: m.id, color: COLORS.find(c => !used.has(c)) || COLORS[0], score: 0, join: joinN++ };
+      p.ch = crocChannel(code + '-p-' + m.id, null);
+      players.set(m.id, p); beep(660, .08);
+    }
+    p.name = String(m.n || 'Игрок').slice(0, 14); p.seen = now;
+    renderLobby(); renderGame(); sendState();
+    if (turn && turn.id === p.id) setTimeout(sendWord, 800);
+    return;
+  }
+  if (!p) { net.send({ t: 'who', to: m.id }); return; }
+  p.seen = now;
+  if (m.t === 'ping') return;
+  if (m.t === 'go') { if (phase === 'lobby') startGame(); else if (phase === 'results') toLobby(); }
+  else if (m.t === 'bye') { if (phase === 'lobby') drop(m.id); else p.seen = 0; }
+  else if (!turn || turn.id !== p.id) return;
+  else if (m.t === 'need') sendWord();
+  else if (m.t === 'open' && phase === 'ready') beginShow();
+  else if (m.t === 'skip' && phase === 'show' && turn.skips > 0) { turn.skips--; turn.word = nextWord(); sendWord(); renderGame(); sendState(); beep(300, .1); }
+  else if (m.t === 'ok' && phase === 'show') guessed(m.g);
+  else if (m.t === 'give' && phase === 'show') endTurn(false);
+}
+
+// ---------- слова ----------
+const usedWords = new Set();
+function nextWord() {
+  const key = LEVELS[lv][0];
+  let pool = key === 'mix' ? [...WORDS.easy, ...WORDS.medium, ...WORDS.hard] : WORDS[key];
+  let free = pool.filter(w => !usedWords.has(w));
+  if (!free.length) { pool.forEach(w => usedWords.delete(w)); free = pool; }
+  const w = free[Math.floor(Math.random() * free.length)]; usedWords.add(w); return w;
+}
+
+// ---------- ход игры ----------
+let phase = 'lobby', turn = null, turnNo = 0, totalTurns = 0, order = [], phaseEnd = 0, reveal = null, resultsEnd = 0;
+function startGame() {
+  if (players.size < 2) { flashHint('Нужно хотя бы 2 игрока'); return; }
+  unlockAudio();
+  for (const p of players.values()) p.score = 0;
+  order = [...players.values()].sort((a, b) => a.join - b.join).map(p => p.id);
+  turnNo = 0; totalTurns = order.length * ROUNDS;
+  newTurn();
+}
+function newTurn() {
+  order = order.filter(id => players.has(id));
+  if (order.length < 2 || turnNo >= totalTurns) { showResults(); return; }
+  let id = order[turnNo % order.length], guard = order.length;
+  while (!online(players.get(id)) && guard-- > 0) { turnNo++; if (turnNo >= totalTurns) { showResults(); return; } id = order[turnNo % order.length]; }
+  turn = { id, word: nextWord(), skips: MAX_SKIPS, n: ++turnSeq };
+  phase = 'ready'; reveal = null;
+  show('game'); renderGame(); sendState(); sendWord();
+  beep(523, .12);
+}
+let turnSeq = 0;
+function beginShow() { phase = 'show'; phaseEnd = performance.now() + TIMES[tmI] * 1000; lastTick = 99; renderGame(); sendState(); beep(784, .15); }
+function guessed(gid) {
+  const sh = players.get(turn.id), g = gid && players.get(gid);
+  if (sh) sh.score++;
+  if (g && g.id !== turn.id) g.score++;
+  endTurn(true, g ? g.name : '');
+}
+function endTurn(ok, gname) {
+  reveal = { ok, word: turn.word, by: gname || '', sh: (players.get(turn.id) || {}).name || '' };
+  phase = 'reveal'; phaseEnd = performance.now() + 5000; turnNo++;
+  renderGame(); sendState();
+  if (ok) { beep(523, .12); setTimeout(() => beep(659, .12), 130); setTimeout(() => beep(1047, .3), 260); }
+  else { beep(220, .5, .15); }
+}
+function showResults() {
+  phase = 'results'; turn = null; resultsEnd = performance.now() + 30000;
+  const list = [...players.values()].sort((a, b) => b.score - a.score);
+  let place = 0, prev = null;
+  $('reslist').innerHTML = list.map((p, i) => { if (p.score !== prev) { place = i + 1; prev = p.score; }
+    return `<div class="row"><span class="pl">${['🥇','🥈','🥉'][place - 1] || place}</span><span class="dot" style="background:${p.color}"></span><span>${esc(p.name)}</span><span class="tm">${p.score}</span></div>`; }).join('');
+  show('results'); sendState();
+  beep(523, .15); setTimeout(() => beep(659, .15), 160); setTimeout(() => beep(784, .15), 320); setTimeout(() => beep(1047, .4), 480);
+}
+function toLobby() { phase = 'lobby'; turn = null; reveal = null; show('lobby'); renderLobby(); sendState(); }
+function drop(id) {
+  const p = players.get(id); if (!p) return;
+  try { p.ch.close(); } catch (e) {}
+  players.delete(id);
+  if (turn && turn.id === id && (phase === 'ready' || phase === 'show')) { turnNo++; newTurn(); }
+  else if (phase !== 'lobby' && phase !== 'results' && players.size < 2) showResults();
+  renderLobby(); renderGame(); sendState();
+}
+function sendWord() {
+  if (!turn) return; const p = players.get(turn.id); if (!p) return;
+  p.ch.send({ t: 'w', n: turn.n, w: turn.word, sk: turn.skips });
+}
+function curRound() { const t = phase === 'reveal' ? turnNo - 1 : turnNo; return Math.max(1, Math.min(ROUNDS, Math.floor(t / Math.max(1, order.length)) + 1)); }
+function sendState() {
+  if (!net) return;
+  const left = phase === 'show' ? Math.max(0, Math.ceil((phaseEnd - performance.now()) / 1000)) : 0;
+  net.send({ t: 'st', ph: phase, sh: turn ? turn.id : '', n: turn ? turn.n : 0, tl: left, sk: turn ? turn.skips : 0,
+    rv: phase === 'reveal' ? reveal : null, lv: LEVELS[lv][1], tm: TIMES[tmI],
+    rd: curRound(), rds: ROUNDS,
+    pl: [...players.values()].sort((a, b) => a.join - b.join).map(p => ({ id: p.id, n: p.name, c: p.color, s: p.score })) });
+}
+
+// ---------- экраны ----------
+function show(id) { for (const s of ['lobby', 'game', 'results']) $(s).classList.toggle('on', s === id); }
+let hintMsg = '', hintUntil = 0;
+function flashHint(t) { hintMsg = t; hintUntil = performance.now() + 2500; renderLobby(); beep(200, .2); }
+function renderLobby() {
+  const list = [...players.values()].sort((a, b) => a.join - b.join);
+  let html = list.map(p => `<div class="slot"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</div>`).join('');
+  for (let i = list.length; i < Math.max(3, Math.min(MAX, Math.ceil((list.length + 1) / 3) * 3)); i++) html += '<div class="slot empty">Свободно</div>';
+  $('slots').innerHTML = html;
+  $('lvname').textContent = LEVELS[lv][1];
+  $('tmname').textContent = TIMES[tmI] + ' сек';
+  $('rdname').textContent = ROUNDS;
+  $('starthint').innerHTML = performance.now() < hintUntil ? hintMsg : !netOk ? 'Подключаемся к интернету…'
+    : players.size >= 2 ? 'Нажми <kbd>OK</kbd> на пульте или «Начать» на телефоне'
+    : players.size === 1 ? 'Нужен ещё хотя бы один игрок' : 'Ждём игроков…';
+}
+function renderBoard() {
+  const list = [...players.values()].sort((a, b) => b.score - a.score || a.join - b.join);
+  $('board').innerHTML = list.map(p => `<div class="pr ${turn && turn.id === p.id ? 'cur' : ''}"><span class="dot" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="sc">${p.score}</span></div>`).join('');
+  $('round').textContent = 'Круг ' + curRound() + ' из ' + ROUNDS + ' · ' + LEVELS[lv][1].toLowerCase();
+}
+let stageKey = '';
+function renderGame() {
+  if (phase !== 'ready' && phase !== 'show' && phase !== 'reveal') return;
+  renderBoard();
+  const sh = turn && players.get(turn.id), name = sh ? esc(sh.name) : '';
+  const color = sh ? sh.color : '#fff';
+  let html, key = phase + turnNo + (turn ? turn.word : '');
+  if (phase === 'ready') {
+    html = `<div class="who pop">Показывает<b style="color:${color}">${name}</b></div>
+      <div class="big">📱 ${name}, посмотри слово на своём телефоне<br>и нажми «Поехали», когда будешь готов.<br><span style="color:#94a3b8">Остальные — смотрим и угадываем вслух!</span></div>`;
+  } else if (phase === 'show') {
+    const len = turn.word.split(' ').map(w => '_ '.repeat(w.length).trim()).join('   ');
+    html = `<div class="who">Показывает<b style="color:${color}">${name}</b></div>
+      <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8"/>
+      <circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#bef264" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg><div class="t" id="tleft"></div></div>
+      <div class="letters">${len}</div>`;
+  } else {
+    const r = reveal;
+    html = r.ok ? `<div class="who pop">${r.by ? 'Угадал(а) <b style="color:#fff;display:inline;font-size:inherit">' + esc(r.by) + '</b>!' : 'Угадали!'}</div><div class="word pop">${esc(r.word)}</div><div class="big">+1 очко ${esc(r.sh)}${r.by ? ' и ' + esc(r.by) : ''}</div>`
+      : `<div class="who pop">⏰ Не угадали</div><div class="word fail pop">${esc(r.word)}</div><div class="big">Было загадано это слово</div>`;
+  }
+  if (key !== stageKey) { stageKey = key; $('stage').innerHTML = html; }
+  tickUi();
+}
+function tickUi() {
+  if (phase !== 'show') return;
+  const total = TIMES[tmI] * 1000, left = Math.max(0, phaseEnd - performance.now());
+  const t = $('tleft'), a = $('arc'); if (!t || !a) return;
+  t.textContent = Math.ceil(left / 1000);
+  a.setAttribute('stroke-dashoffset', String(276.5 * (1 - left / total)));
+  const warn = left < 10000; a.setAttribute('stroke', warn ? '#f87171' : '#bef264'); t.style.color = warn ? '#fca5a5' : '#fff';
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+addEventListener('keydown', e => {
+  const k = e.key;
+  if (k === 'Enter' || k === ' ' || k === 'Select') {
+    if (phase === 'lobby') startGame(); else if (phase === 'results') toLobby(); else if (phase === 'reveal') newTurn();
+    e.preventDefault();
+  } else if (phase === 'lobby' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+    lv = (lv + (k === 'ArrowLeft' ? LEVELS.length - 1 : 1)) % LEVELS.length; try { localStorage.setItem('crocLv', lv); } catch (x) {}
+    renderLobby(); sendState(); e.preventDefault();
+  } else if (phase === 'lobby' && (k === 'ArrowUp' || k === 'ArrowDown')) {
+    tmI = (tmI + (k === 'ArrowDown' ? TIMES.length - 1 : 1)) % TIMES.length; try { localStorage.setItem('crocTm', tmI); } catch (x) {}
+    renderLobby(); sendState(); e.preventDefault();
+  } else if ((k === 'Escape' || k === 'Backspace' || k === 'GoBack') && phase !== 'lobby') { toLobby(); e.preventDefault(); }
+});
+
+// ---------- звук ----------
+let ac = null;
+function unlockAudio() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio);
+function beep(f, d, vol = .12) {
+  if (!ac) return;
+  try { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d + .02); } catch (e) {}
+}
+
+// ---------- цикл ----------
+let lastTick = 99, stT = 0;
+setInterval(() => {
+  const now = performance.now();
+  if (phase === 'show') {
+    tickUi();
+    const left = Math.ceil((phaseEnd - now) / 1000);
+    if (left !== lastTick) { lastTick = left; if (left <= 5 && left > 0) beep(880, .07); sendState(); }
+    if (now >= phaseEnd) endTurn(false);
+  } else if (phase === 'reveal' && now >= phaseEnd) newTurn();
+  else if (phase === 'results') {
+    $('reshint').innerHTML = 'Нажми <kbd>OK</kbd> или «Ещё раз» на телефоне · в меню через ' + Math.max(0, Math.ceil((resultsEnd - now) / 1000));
+    if (now >= resultsEnd) toLobby();
+  } else if (phase === 'lobby' && hintUntil && now > hintUntil) { hintUntil = 0; renderLobby(); }
+  stT += .25; if (stT >= 1.5) { stT = 0; if (phase !== 'show') sendState(); cleanup(); }
+}, 250);
+function online(p) { return p && performance.now() - p.seen < 20000; }
+function cleanup() {
+  // в меню пропавших убираем; во время игры оставляем — телефон мог уснуть, очки сохранятся
+  if (phase === 'lobby' || phase === 'results') { for (const [id, p] of players) if (!online(p)) drop(id); return; }
+  if (turn && !online(players.get(turn.id)) && (phase === 'ready' || phase === 'show')) { turnNo++; newTurn(); }
+  if ([...players.values()].filter(online).length < 2) showResults();
+}
+renderLobby();
+</script>
+</body>
+</html>
