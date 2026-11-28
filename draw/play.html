@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14102b">
+<title>Рисовалка</title>
+<link rel="icon" href="icon.png">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#14102b; color:#f4f4f5; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom)); }
+  .screen { display:none; flex:1; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:10px; min-height:0; }
+  .screen.on { display:flex; }
+  h1 { font-size:32px; margin:0; background:linear-gradient(90deg,#fde047,#f472b6,#a78bfa); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  p { color:#c4b5fd; margin:0 0 8px; }
+  input { font:inherit; font-size:20px; padding:14px 16px; border-radius:14px; border:2px solid #3b3366; background:#1f1a3d; color:#fff; width:min(340px,100%); text-align:center; }
+  #code { text-transform:uppercase; letter-spacing:6px; font-weight:800; }
+  .btn { font:inherit; font-size:19px; font-weight:800; border:0; border-radius:16px; padding:15px 24px; color:#fff; background:linear-gradient(135deg,#db2777,#7c3aed); width:min(340px,100%); touch-action:manipulation; }
+  .btn:active { filter:brightness(1.2); transform:scale(.98); }
+  .btn.sec { background:#2e2757; }
+  .err { color:#f87171; min-height:22px; }
+  .top { display:none; align-items:center; gap:8px; font-weight:700; margin-bottom:8px; }
+  .top.on { display:flex; }
+  .chip { background:rgba(255,255,255,.08); border-radius:999px; padding:5px 12px; font-size:15px; white-space:nowrap; }
+  .chip b { color:#fde047; }
+  .grow { flex:1; }
+  #timer { font-variant-numeric:tabular-nums; }
+  .list { width:min(340px,100%); text-align:left; }
+  .pl { display:flex; align-items:center; gap:10px; padding:6px 4px; font-size:17px; }
+  .pl .dot { width:12px; height:12px; border-radius:50%; flex:none; }
+  .pl .sc { margin-left:auto; color:#fde047; font-weight:800; }
+  .words { display:flex; flex-direction:column; gap:10px; width:min(340px,100%); }
+  .words .btn { font-size:22px; background:#2e2757; border:2px solid #5b4fa8; }
+  /* рисование */
+  #drawS { justify-content:flex-start; gap:8px; }
+  .wordbar { font-size:15px; color:#c4b5fd; }
+  .wordbar b { font-size:24px; color:#fde047; display:block; letter-spacing:1px; }
+  #pad { width:100%; max-height:62vh; aspect-ratio:4/3; background:#fff; border-radius:14px; touch-action:none; display:block; object-fit:contain; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; width:100%; }
+  .sw { width:38px; height:38px; border-radius:50%; border:3px solid transparent; padding:0; }
+  .sw.on { border-color:#fde047; box-shadow:0 0 0 2px #14102b inset; }
+  .tool { font:inherit; font-size:15px; font-weight:700; border:0; border-radius:12px; padding:9px 12px; background:#2e2757; color:#fff; min-width:44px; }
+  .tool.on { background:#7c3aed; }
+  .sz { display:inline-block; background:#fff; border-radius:50%; vertical-align:middle; }
+  /* угадывание */
+  #guessS { justify-content:flex-start; padding-top:4px; }
+  .hint { font-size:28px; font-weight:900; letter-spacing:4px; color:#fde047; word-break:break-all; margin:6px 0; }
+  .gform { display:flex; gap:8px; width:min(420px,100%); }
+  .gform input { flex:1; text-align:left; min-width:0; }
+  .gform .btn { width:auto; padding:14px 18px; }
+  #fb { min-height:28px; font-size:18px; font-weight:800; }
+  #mine { width:min(420px,100%); display:flex; flex-wrap:wrap; gap:6px; justify-content:center; }
+  #mine span { background:rgba(255,255,255,.07); border-radius:10px; padding:4px 10px; color:#a1a1aa; font-size:15px; text-decoration:line-through; }
+  .big { font-size:40px; font-weight:900; }
+</style>
+</head>
+<body>
+<div class="top" id="top"><span class="chip" id="me"></span><span class="grow"></span><span class="chip" id="rnd"></span><span class="chip" id="timer"></span></div>
+
+<div class="screen on" id="joinS">
+  <h1>🎨 Рисовалка</h1>
+  <p>Рисуй и угадывай. Рисунок видно на телевизоре.</p>
+  <input id="code" maxlength="4" placeholder="КОД" autocomplete="off">
+  <input id="name" maxlength="14" placeholder="Твоё имя" autocomplete="off">
+  <button class="btn" id="joinBtn">Войти</button>
+  <div class="err" id="err"></div>
+</div>
+
+<div class="screen" id="lobbyS">
+  <div class="big" id="lobbyTitle">Ты в игре!</div>
+  <p id="lobbySub">Ждём остальных. Начать может любой игрок.</p>
+  <div class="list" id="lobbyList"></div>
+  <button class="btn" id="startBtn">Начать игру</button>
+</div>
+
+<div class="screen" id="chooseS">
+  <div class="big">Твоя очередь!</div>
+  <p>Выбери слово, которое нарисуешь. Никому не показывай!</p>
+  <div class="words" id="words"></div>
+</div>
+
+<div class="screen" id="waitS">
+  <div class="big" id="waitBig">🤔</div>
+  <p id="waitSub"></p>
+</div>
+
+<div class="screen" id="drawS">
+  <div class="wordbar">Рисуй: <b id="myWord"></b></div>
+  <canvas id="pad" width="1000" height="750"></canvas>
+  <div class="tools" id="colors"></div>
+  <div class="tools">
+    <button class="tool" data-w="5"><span class="sz" style="width:6px;height:6px"></span></button>
+    <button class="tool on" data-w="12"><span class="sz" style="width:12px;height:12px"></span></button>
+    <button class="tool" data-w="30"><span class="sz" style="width:20px;height:20px"></span></button>
+    <button class="tool" id="eraser">Ластик</button>
+    <button class="tool" id="undo">↶ Назад</button>
+    <button class="tool" id="clear">Очистить</button>
+  </div>
+</div>
+
+<div class="screen" id="guessS">
+  <p id="drawing"></p>
+  <div class="hint" id="hint"></div>
+  <form class="gform" id="gform"><input id="gin" maxlength="40" placeholder="Твой ответ…" autocomplete="off" autocapitalize="off" enterkeyhint="send"><button class="btn">→</button></form>
+  <div id="fb"></div>
+  <div id="mine"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="net.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let myId = store.get('drawId'); if (!myId) { myId = Math.random().toString(36).slice(2, 10); store.set('drawId', myId); }
+$('code').value = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+$('name').value = store.get('drawName') || '';
+
+let needTick = 0, net = null, pnet = null, room = '', myName = '', joined = false, st = null, lastSt = 0, myWord = '', words = [], guessed = false, turnKey = '';
+
+function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); }
+function vib(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+
+$('joinBtn').onclick = () => {
+  const code = $('code').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) { $('err').textContent = 'Введи код из 4 букв с экрана телевизора'; return; }
+  myName = $('name').value.trim() || 'Игрок'; store.set('drawName', myName);
+  room = code; $('err').textContent = 'Подключаемся…';
+  if (net) net.close(); if (pnet) pnet.close(); pnet = null; joined = false;
+  net = drawChannel(code, onRoom, s => { if (s === 'SUBSCRIBED') hello(); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') $('err').textContent = 'Нет связи. Проверь интернет.'; });
+  setTimeout(() => { if (!joined) $('err').textContent = 'Телевизор не отвечает. Проверь код на экране ТВ.'; }, 6000);
+};
+function needWord() { if (pnet && st && st.dr === myId) pnet.send({ t: 'need' }); }
+function hello() { net.send({ t: 'hi', id: myId, n: myName }); }
+
+function onRoom(m) {
+  if (m.to && m.to !== myId) return;
+  if (m.t === 'full') { $('err').textContent = 'В комнате уже 10 игроков 😕'; return; }
+  if (m.t !== 'st') return;
+  const me = (m.pl || []).find(p => p.id === myId);
+  if (!me) { if (joined) hello(); return; }
+  if (!pnet) pnet = drawChannel(room + '-p-' + myId, onPrivate, s => { if (s === 'SUBSCRIBED') needWord(); });
+  joined = true; st = m; lastSt = performance.now();
+  $('top').classList.add('on');
+  $('me').innerHTML = '<span style="color:' + me.c + '">●</span> ' + esc(myName) + ' · <b>' + me.sc + '</b>';
+  $('rnd').style.display = m.ph === 'lobby' || m.ph === 'end' ? 'none' : '';
+  $('rnd').textContent = 'Круг ' + Math.min(m.rd, m.rds) + '/' + m.rds;
+  const key = m.dr + ':' + m.rd;
+  if (key !== turnKey) { turnKey = key; guessed = false; $('mine').innerHTML = ''; $('fb').textContent = ''; if (m.dr !== myId) { myWord = ''; } }
+  if (me.ok) guessed = true;
+  render();
+}
+function onPrivate(m) {
+  if (m.t === 'words') { const fresh = !words.length; words = m.w || []; myWord = ''; if (fresh) { clearPad(false); vib([40, 60, 40]); } render(); }
+  else if (m.t === 'word') { myWord = m.w; words = []; render(); }
+  else if (m.t === 'res') {
+    if (m.ok) { guessed = true; $('fb').innerHTML = '<span style="color:#4ade80">✓ Верно! +' + m.pts + '</span>'; vib([30, 40, 80]); render(); }
+    else { $('fb').innerHTML = m.close ? '<span style="color:#fde047">Почти! Ещё чуть-чуть</span>' : '<span style="color:#f87171">Не то</span>'; vib(30); }
+  }
+}
+
+function render() {
+  if (!st) return;
+  const ph = st.ph, amDrawer = st.dr === myId;
+  if (ph === 'lobby' || ph === 'end') {
+    $('lobbyTitle').textContent = ph === 'end' ? (st.pl[0] && st.pl[0].id === myId ? '🥇 Победа!' : '🏆 Итоги') : 'Ты в игре!';
+    $('lobbySub').textContent = st.pl.length < 2 ? 'Нужен ещё хотя бы один игрок.' : ph === 'end' ? 'Сыграем ещё?' : 'Начать может любой игрок.';
+    $('lobbyList').innerHTML = st.pl.map(p => `<div class="pl"><span class="dot" style="background:${p.c}"></span>${esc(p.n)}${p.id === myId ? ' (ты)' : ''}${ph === 'end' ? `<span class="sc">${p.sc}</span>` : ''}</div>`).join('');
+    $('startBtn').textContent = ph === 'end' ? 'Ещё раз!' : 'Начать игру';
+    $('startBtn').disabled = st.pl.length < 2; $('startBtn').style.opacity = st.pl.length < 2 ? .5 : 1;
+    show('lobbyS');
+  } else if (ph === 'choose') {
+    if (amDrawer && myWord) { $('myWord').textContent = myWord; show('drawS'); }
+    else if (amDrawer && words.length) {
+      $('words').innerHTML = ''; words.forEach((w, i) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = w; b.onclick = () => { if (!words.length || myWord) return; myWord = w; pnet.send({ t: 'pick', i }); clearPad(false); render(); }; $('words').appendChild(b); });
+      show('chooseS');
+    } else { $('waitBig').textContent = amDrawer ? '⏳' : '🤔'; $('waitSub').textContent = amDrawer ? 'Получаем слова…' : st.drn + ' выбирает слово. Смотри на телевизор!'; show('waitS'); }
+  } else if (ph === 'draw') {
+    if (amDrawer) { $('myWord').textContent = myWord || '…'; if (!$('drawS').classList.contains('on')) { clearPad(false); } show('drawS'); }
+    else if (guessed) { $('waitBig').textContent = '✅'; $('waitSub').textContent = 'Верно! Ждём остальных.'; show('waitS'); }
+    else { $('drawing').innerHTML = 'Рисует <b>' + esc(st.drn) + '</b> — смотри на телевизор'; $('hint').textContent = st.hint; show('guessS'); }
+  } else if (ph === 'reveal') {
+    $('waitBig').textContent = st.w; $('waitSub').textContent = amDrawer ? 'Отличный рисунок!' : guessed ? 'Есть! 👏' : 'Это было слово выше';
+    show('waitS'); words = []; myWord = '';
+  }
+}
+$('startBtn').onclick = () => net && net.send({ t: 'go', id: myId });
+$('gform').onsubmit = e => {
+  e.preventDefault();
+  const v = $('gin').value.trim(); if (!v || !pnet || guessed) return;
+  pnet.send({ t: 'g', txt: v });
+  const s = document.createElement('span'); s.textContent = v; $('mine').prepend(s);
+  while ($('mine').children.length > 12) $('mine').lastChild.remove();
+  $('gin').value = ''; $('gin').focus();
+};
+setInterval(() => {
+  if (st && (st.ph === 'draw' || st.ph === 'choose')) { const l = Math.max(0, Math.ceil((st.end - Date.now()) / 1000)); $('timer').textContent = '⏱ ' + l; $('timer').style.display = ''; }
+  else $('timer').style.display = 'none';
+  if (joined && performance.now() - lastSt > 7000) { lastSt = performance.now(); hello(); }
+  if (pnet && joined) pnet.send({ t: 'pg' });
+  if (st && st.dr === myId && ((st.ph === 'choose' && !words.length && !myWord) || (st.ph === 'draw' && !myWord)) && ++needTick % 2 === 0) needWord();
+}, 1000);
+// «bye» не шлём: телефон мог просто заблокироваться — телевизор сам уберёт игрока через 15 секунд тишины
+
+// ---------- рисование ----------
+const pad = $('pad'), pctx = pad.getContext('2d');
+const PALETTE = ['#111111', '#ef4444', '#f97316', '#facc15', '#22c55e', '#3b82f6', '#a855f7', '#92400e', '#ec4899', '#9ca3af'];
+let color = '#111111', width = 12, eraser = false, strokes = [], cur = null, buf = [], lastPt = null;
+PALETTE.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw' + (i ? '' : ' on'); b.style.background = c; b.onclick = () => { color = c; eraser = false; $('eraser').classList.remove('on'); document.querySelectorAll('.sw').forEach(x => x.classList.toggle('on', x === b)); }; $('colors').appendChild(b); });
+document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { width = +b.dataset.w; document.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('on', x === b)); });
+$('eraser').onclick = () => { eraser = !eraser; $('eraser').classList.toggle('on', eraser); };
+$('undo').onclick = () => { if (!strokes.length) return; strokes.pop(); repaint(); pnet && pnet.send({ t: 'u' }); };
+$('clear').onclick = () => { if (!strokes.length) return; if (confirm('Стереть весь рисунок?')) clearPad(true); };
+function clearPad(sendIt) { strokes = []; repaint(); if (sendIt && pnet) pnet.send({ t: 'clr' }); }
+function repaint() { pctx.fillStyle = '#fff'; pctx.fillRect(0, 0, 1000, 750); for (const s of strokes) paint(s, 0); }
+function paint(s, from) {
+  pctx.strokeStyle = pctx.fillStyle = s.c; pctx.lineWidth = s.w; pctx.lineCap = pctx.lineJoin = 'round';
+  const p = s.p;
+  if (p.length === 2) { pctx.beginPath(); pctx.arc(p[0], p[1], s.w / 2, 0, 7); pctx.fill(); return; }
+  pctx.beginPath(); pctx.moveTo(p[from], p[from + 1]);
+  for (let i = from + 2; i < p.length; i += 2) pctx.lineTo(p[i], p[i + 1]);
+  pctx.stroke();
+}
+function pt(e) {
+  const r = pad.getBoundingClientRect();
+  return [Math.round(Math.max(0, Math.min(1000, (e.clientX - r.left) / r.width * 1000))), Math.round(Math.max(0, Math.min(750, (e.clientY - r.top) / r.height * 750)))];
+}
+pad.addEventListener('pointerdown', e => {
+  if (cur || !st || st.ph !== 'draw' || st.dr !== myId) return;
+  e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch (x) {}
+  const [x, y] = pt(e);
+  cur = { id: e.pointerId, c: eraser ? '#ffffff' : color, w: eraser ? Math.max(width, 30) : width, p: [x, y] };
+  strokes.push(cur); paint(cur, 0); lastPt = [x, y];
+  pnet && pnet.send({ t: 's', c: cur.c, w: cur.w, x, y });
+});
+pad.addEventListener('pointermove', e => {
+  if (!cur || e.pointerId !== cur.id) return;
+  let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (!evs.length) evs = [e];
+  for (const ev of evs) {
+    const [x, y] = pt(ev);
+    if (Math.hypot(x - lastPt[0], y - lastPt[1]) < 4) continue;
+    const from = cur.p.length - 2; cur.p.push(x, y); buf.push(x, y); lastPt = [x, y]; paint(cur, from);
+  }
+});
+function endStroke(e) { if (cur && e.pointerId === cur.id) { flush(); cur = null; } }
+pad.addEventListener('pointerup', endStroke); pad.addEventListener('pointercancel', endStroke);
+function flush() { if (buf.length && pnet) { pnet.send({ t: 'p', a: buf }); buf = []; } }
+setInterval(flush, 60);
+repaint();
+</script>
+</body>
+</html>

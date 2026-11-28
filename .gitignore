@@ -14,3 +14,7 @@ croc-tv/local.properties
 croc-tv/.gradle/
 croc-tv/build/
 croc-tv/app/build/
+draw-tv/local.properties
+draw-tv/.gradle/
+draw-tv/build/
+draw-tv/app/build/
